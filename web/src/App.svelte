@@ -71,15 +71,18 @@
     else if (wasOffline) { wasOffline = false; loadSession().then(sync).catch(() => {}); }
   });
   // offline vorgemerkte Änderungen nachreichen (auch beim Start, falls die App offline geschlossen wurde)
+  let syncing = false;
   async function sync() {
-    if (!session.me || !net.online || !writes.items.length) return;
-    const r = await flushWrites(api.sendPut);
+    if (!session.me || !net.online || !writes.items.length || syncing) return;
+    syncing = true;
+    const r = await flushWrites(api.sendPut).finally(() => (syncing = false));
     if (r.ok) toast(t('offline.synced', { n: r.ok }));
     if (r.failed) toast(t('offline.syncFailed', { n: r.failed }), 'error');
   }
   $effect(() => { if (session.me) sync(); });
   $effect(() => {
-    const id = setInterval(() => pollNotifications(true), 60_000);
+    // sync: was der Server beim letzten Mal nicht annehmen konnte (Neustart, Störung), erneut versuchen
+    const id = setInterval(() => { pollNotifications(true); sync(); }, 60_000);
     return () => clearInterval(id);
   });
 

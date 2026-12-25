@@ -93,15 +93,18 @@ export function queueWrite(url: string, body: Record<string, unknown>) {
 }
 
 /**
- * Vorgemerkte Änderungen nacheinander senden. Netzfehler → abbrechen und später erneut;
- * Ablehnung durch den Server (4xx, z. B. Buch inzwischen gelöscht) → verwerfen und mitzählen.
+ * Vorgemerkte Änderungen nacheinander senden. Netzfehler oder abgemeldet → abbrechen und später erneut;
+ * Server gerade gestört oder überlastet (5xx, 408, 429, unlesbare Antwort) → diese Änderung behalten;
+ * Ablehnung durch den Server (übrige 4xx, z. B. Buch inzwischen gelöscht) → verwerfen und mitzählen.
  */
 export async function flushWrites(send: (url: string, body: unknown) => Promise<unknown>) {
   let ok = 0, failed = 0;
   for (const w of [...writes.items]) {
     try { await send(w.url, w.body); ok++; }
     catch (e) {
-      if (isNetworkError(e)) break;
+      const status = (e as { status?: number } | null)?.status ?? 0;
+      if (isNetworkError(e) || status === 401) break;
+      if (status < 400 || status >= 500 || status === 408 || status === 429) continue;
       failed++;
     }
     // nur genau diesen Eintrag entfernen – eine neuere Änderung an derselben Adresse bleibt stehen

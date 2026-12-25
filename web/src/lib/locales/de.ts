@@ -288,6 +288,8 @@ export default {
   "bulk.none": "Keine",
   "bulk.count": "{n} ausgewählt",
   "bulk.markedRead": "{n} als gelesen markiert (ohne Datum)",
+  "bulk.copies.one": "1 Exemplar",
+  "bulk.copies.other": "{n} Exemplare",
   "bulk.copiesSaved.one": "1 Exemplar geändert.",
   "bulk.copiesSaved.other": "{n} Exemplare geändert.",
   "bulk.formatSkipped": "{n} mit mehreren Exemplaren (z. B. Druck + E-Book) ausgelassen – Format dort auf der Buchseite ändern.",

@@ -9,6 +9,7 @@
   import Sheet from '../components/Sheet.svelte';
   import LangPicker from '../components/LangPicker.svelte';
   import { langName } from '../lib/lang.ts';
+  import { copyMatches } from '../lib/shelf.ts';
 
   // ohne userId: eigenes Regal; mit userId: Regal eines Freundes (nur lesen)
   let { userId }: { userId?: number } = $props();
@@ -37,7 +38,8 @@
     picked = n;
   }
   function endSelect() { selecting = false; picked = new Set(); }
-  const pickedCopies = $derived((items ?? []).filter(i => picked.has(i.book.id)).map(i => i.id));
+  // nur Exemplare, die der Filter zeigt: unter „E-Books“ bleibt das gedruckte Exemplar desselben Buchs unberührt
+  const pickedCopies = $derived((items ?? []).filter(i => picked.has(i.book.id) && copyMatches(i, filter)).map(i => i.id));
 
   // weitere Aktionen: Sprache setzen, Besitz unklar/bestätigt
   let moreOpen = $state(false);
@@ -136,13 +138,9 @@
     const list = items.filter(it => {
       if (needle && !`${it.book.title} ${it.book.subtitle ?? ''} ${it.book.authors.join(' ')}`.toLowerCase().includes(needle)) return false;
       switch (filter) {
-        case 'print': case 'ebook': case 'audio': return it.format === filter;
         case 'unread': case 'reading': case 'read': return it.readStatus === filter;
-        case 'lent': return it.lent;
-        case 'edges': return it.sprayedEdges;
         case 'favorite': return it.favorite;
-        case 'unsure': return !!it.unsure;
-        default: return filter.startsWith('lang:') ? it.language === filter.slice(5) : true;
+        default: return filter.startsWith('lang:') ? it.language === filter.slice(5) : copyMatches(it, filter);
       }
     });
     const key = (it: ShelfItem) => sort === 'title' ? it.book.title : (it.book.authors[0]?.split(' ').pop() ?? '');
@@ -189,7 +187,7 @@
     </div>
     <div class="chips">
       {#each filters as [key, label]}
-        <button class:active={filter === key} onclick={() => (filter = key)}>{label}</button>
+        <button class:active={filter === key} onclick={() => { if (filter !== key) { filter = key; picked = new Set(); } }}>{label}</button>
       {/each}
     </div>
   {/if}
@@ -274,7 +272,7 @@
   </div>
 </Sheet>
 
-<RemoveSheet copyId={removing} title={t('bulk.count', { n: picked.size })} onclose={() => (removing = null)}
+<RemoveSheet copyId={removing} title={tn('bulk.copies', removing?.length ?? 0)} onclose={() => (removing = null)}
   onsaved={() => { endSelect(); archived = null; reload++; }} />
 
 <style>
