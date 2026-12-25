@@ -47,7 +47,7 @@ check('shelf lent flag', (await simon('GET', '/copies')).data.find(x => x.id ===
 // Rechte
 check('ben cannot return', (await ben('POST', `/loans/${loanA}/return`, {})).status === 404);
 check('anna cannot edit due', (await anna('PATCH', `/loans/${loanA}`, { dueAt: '2026-12-01' })).status === 404);
-check('simon edits due', (await simon('PATCH', `/loans/${loanA}`, { dueAt: '2026-12-01' })).status === 200);
+check('simon edits due', (await simon('PATCH', `/loans/${loanA}`, { dueAt: `${new Date().getFullYear() + 1}-12-01` })).status === 200);
 check('no longer overdue', (await simon('GET', '/loans')).data.lent.find(l => l.id === loanA).overdue === false);
 check('anna returns', (await anna('POST', `/loans/${loanA}/return`, {})).status === 200);
 L = (await simon('GET', '/loans')).data;

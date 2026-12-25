@@ -100,6 +100,35 @@ for (const [f, h] of [['Post', 1350], ['Quadrat', 1080], ['Square', 1080]]) {
 }
 check('share no page errors', errs.length === 0, errs.join(' | '));
 
+// Sammel-Löschen unter „E-Books“: das gedruckte Exemplar desselben Buchs bleibt
+const bulk = await page.evaluate(async () => {
+  const post = (u, b) => fetch('/api' + u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json());
+  const { id } = await post('/books', { title: 'Zweimal da', authors: ['Testerin'] });
+  return { id, print: (await post('/copies', { bookId: id, format: 'print' })).id, ebook: (await post('/copies', { bookId: id, format: 'ebook' })).id };
+});
+await page.goto(base + '/library?filter=ebook', { waitUntil: 'networkidle0' });
+await page.evaluate(() => document.querySelector('.selbtn').click());
+await page.waitForSelector('.bulkbar');
+await page.evaluate(id => document.querySelector(`.grid a[href="/book/${id}"]`).click(), bulk.id);
+await page.evaluate(() => document.querySelector('.bulkbar .danger').click());
+await page.waitForSelector('.sheet .danger-opt input');
+const label = await page.evaluate(() => document.querySelector('.sheet .book').textContent);
+check('bulk delete names number of copies', /^1 (Exemplar|copy)$/.test(label), label);
+await page.evaluate(() => document.querySelector('.sheet .danger-opt input').click());
+await page.waitForSelector('.sheet .danger-btn');
+await page.evaluate(() => document.querySelector('.sheet .danger-btn').click());
+await page.waitForFunction(() => !document.querySelector('.bulkbar'), { timeout: 5000 }).catch(() => {});
+const left = await page.evaluate(id => fetch('/api/copies').then(r => r.json()).then(cs => cs.filter(c => c.book.id === id).map(c => c.id)), bulk.id);
+check('bulk delete keeps other format', left.length === 1 && left[0] === bulk.print, JSON.stringify([left, bulk]));
+// Filterwechsel hebt die Auswahl auf (sonst träfe sie Exemplare, die man nicht gesehen hat)
+await page.evaluate(() => document.querySelector('.selbtn').click());
+await page.waitForSelector('.bulkbar');
+await page.evaluate(() => document.querySelectorAll('.chips button')[1].click());
+await page.evaluate(() => document.querySelector('.bulkbar .ghost').click());
+await page.evaluate(() => document.querySelectorAll('.chips button')[0].click());
+await new Promise(r => setTimeout(r, 200));
+check('filter change clears selection', await page.evaluate(() => document.querySelector('.bulkbar .danger').disabled));
+
 // Anmeldung per Autofill (Passwort-Manager/iOS setzen Werte ohne input-Event)
 const ctxL = await browser.createBrowserContext();
 const pl = await ctxL.newPage();
