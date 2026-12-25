@@ -17,7 +17,7 @@ import { setReading } from './reading.ts';
 import { imageType } from './social.ts';
 import { federate } from './reviews.ts';
 import { selfUrl } from '../federation.ts';
-import { applyAppExtras, applyFollows, type AppExtras } from '../appsync.ts';
+import { applyAppExtras, applyFollows, applyGoals, type AppExtras } from '../appsync.ts';
 
 export const extraRoutes = router();
 
@@ -82,7 +82,7 @@ extraRoutes.post('/books/:id/cover', async c => {
 
 // ---------- Import ----------
 
-type ListRef = string | { name: string; createdAt?: string | null; addedAt?: string | null; description?: string | null };
+type ListRef = string | { name: string; createdAt?: string | null; addedAt?: string | null; description?: string | null; position?: number; note?: string | null };
 type ImportItem = {
   isbn?: string; title?: string; authors?: string[]; status?: string; rating?: number | null; review?: string | null;
   spoiler?: boolean; finishedAt?: string | null; startedAt?: string | null; addedAt?: string | null;
@@ -116,7 +116,7 @@ async function findOrCreateBook(it: ImportItem, u: User, imp: number | null): Pr
   journal.created(imp, 'books', { id });
   const cover = isbn ? await fetchCover({ isbn }).catch(() => null) : null;
   if (cover) db.prepare('UPDATE books SET cover = ? WHERE id = ?').run(cover, id);
-  return getBook(id)!;
+  return getBook(id) ?? null; // während des Wartens rückgängig gemacht → weg
 }
 
 // ---------- Importe (Verlauf + Rückgängig) ----------
@@ -176,8 +176,11 @@ extraRoutes.post('/imports/jobs', async c => {
     throw new HTTPException(409, { message: 'Es läuft schon ein Import – bitte warte, bis er fertig ist' });
   const r = db.prepare(`INSERT INTO imports (user_id, source, filename, total, status, options, queue, results) VALUES (?, ?, ?, ?, 'running', ?, ?, ?)`)
     .run(u.id, str(b.source, 40) ?? 'csv', str(b.filename, 200), items.length, JSON.stringify(b.options ?? {}), JSON.stringify(items), JSON.stringify(emptyResults()));
-  // App-Bibliothek: gefolgte Autor*innen gehören zum selben Import (Rückgängig nimmt sie mit)
-  if (b.source === 'bookshelv-app') applyFollows(u.id, b.follows, Number(r.lastInsertRowid));
+  // App-Bibliothek: gefolgte Autor*innen und Leseziele gehören zum selben Import (Rückgängig nimmt sie mit)
+  if (b.source === 'bookshelv-app') {
+    applyFollows(u.id, b.follows, Number(r.lastInsertRowid));
+    applyGoals(u.id, b.goals, Number(r.lastInsertRowid));
+  }
   const host = c.req.header('x-forwarded-host') ?? c.req.header('host');
   if (host) seenUrl = `${c.req.header('x-forwarded-proto') ?? new URL(c.req.url).protocol.replace(':', '')}://${host}`;
   kickImports();
@@ -322,6 +325,8 @@ async function importItems(u: User, items: ImportItem[], o: ImportOptions, imp: 
     const policy = it.policy === 'mine' || it.policy === 'theirs' ? it.policy : basePolicy;
     try {
       const book = await findOrCreateBook(it, u, imp);
+      // beim Katalogabruf vergeht Zeit: inzwischen abgebrochen oder rückgängig gemacht? Dann nichts mehr schreiben
+      if (!journal.active(imp)) { if (book) journal.dropLateBook(imp!, book.id); break; }
       if (!book) { results.push({ title: it.title ?? '?', result: 'failed' }); continue; }
       const status = oneOf(it.status, ['read', 'reading', 'unread', 'dnf', 'want'] as const, 'unread');
       const done: string[] = [];
@@ -425,10 +430,20 @@ async function importItems(u: User, items: ImportItem[], o: ImportOptions, imp: 
             list = { id: Number(db.prepare("INSERT INTO lists (user_id, name, description, visibility, created_at, updated_at) VALUES (?, ?, ?, 'private', COALESCE(?, datetime('now')), datetime('now'))").run(u.id, name, desc, t).lastInsertRowid) };
             journal.created(imp, 'lists', { id: list.id });
           }
-          const pos = (db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM list_items WHERE list_id = ?').get(list.id) as { p: number }).p;
+          // Reihenfolge aus der App: hinter dem, was schon vor diesem Import in der Liste stand (Einträge kommen in beliebiger Reihenfolge)
+          const place = typeof ref === 'object' ? int(ref.position, 1, 1_000_000) : null;
+          const pos = imp && place
+            ? (db.prepare(`SELECT COALESCE(MAX(position), 0) AS p FROM list_items WHERE list_id = :l AND NOT EXISTS (SELECT 1 FROM import_changes
+                WHERE import_id = :i AND tbl = 'list_items' AND key = '{"list_id":' || list_items.list_id || ',"book_id":' || list_items.book_id || '}')`).get({ l: list.id, i: imp }) as { p: number }).p + place
+            : (db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM list_items WHERE list_id = ?').get(list.id) as { p: number }).p;
+          const note = typeof ref === 'object' ? str(ref.note, 300) : null;
           const added = stamp((r as { addedAt?: string }).addedAt);
-          if (db.prepare("INSERT OR IGNORE INTO list_items (list_id, book_id, position, added_at, quiet) VALUES (?, ?, ?, COALESCE(?, datetime('now')), ?)").run(list.id, book.id, pos, added, added ? 0 : 1).changes) {
+          if (db.prepare("INSERT OR IGNORE INTO list_items (list_id, book_id, position, note, added_at, quiet) VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')), ?)").run(list.id, book.id, pos, note, added, added ? 0 : 1).changes) {
             journal.created(imp, 'list_items', { list_id: list.id, book_id: book.id });
+            done.push('list');
+          } else if (note && db.prepare('SELECT 1 FROM list_items WHERE list_id = ? AND book_id = ? AND note IS NULL').get(list.id, book.id)) {
+            journal.before(imp, 'list_items', { list_id: list.id, book_id: book.id });
+            db.prepare('UPDATE list_items SET note = ? WHERE list_id = ? AND book_id = ?').run(note, list.id, book.id);
             done.push('list');
           }
         }

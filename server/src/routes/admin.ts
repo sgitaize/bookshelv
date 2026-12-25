@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../db.ts';
+import { bookUnusedSql } from '../bookrefs.ts';
 import { config } from '../config.ts';
 import { requireAdmin, hashPassword, randomToken } from '../auth.ts';
 import { deleteCoverFile, prunePreviews, dnbGenres } from '../catalog.ts';
@@ -99,12 +100,11 @@ adminRoutes.delete('/stores/:id', c => {
   return c.json({ ok: true });
 });
 
-/** Aufräumen: Katalogeinträge ohne Exemplar/Review, abgelaufene Einladungen, alte Vorschaubilder */
+/** Aufräumen: Katalogeinträge, die niemand nutzt (frisch angelegte bleiben – da ist vielleicht gerade jemand dran), abgelaufene Einladungen, alte Vorschaubilder */
 adminRoutes.post('/cleanup', c => {
   requireAdmin(c);
   const orphans = db.prepare(`
-    SELECT id, cover FROM books b WHERE NOT EXISTS (SELECT 1 FROM copies WHERE book_id = b.id)
-      AND NOT EXISTS (SELECT 1 FROM reviews WHERE book_id = b.id)
+    SELECT id, cover FROM books b WHERE b.created_at < datetime('now', '-1 hour') AND ${bookUnusedSql('b.id')}
   `).all() as { id: number; cover: string | null }[];
   for (const o of orphans) {
     db.prepare('DELETE FROM books WHERE id = ?').run(o.id);

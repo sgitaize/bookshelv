@@ -21,7 +21,8 @@ import { MOODS, PACES } from './routes/reviews.ts';
 import { rereadsOf } from './routes/rereads.ts';
 import { NOTE_TAGS } from './routes/contentnotes.ts';
 
-type ListRef = { name: string; createdAt?: string | null; addedAt?: string | null; description?: string | null };
+type ListRef = { name: string; createdAt?: string | null; addedAt?: string | null; description?: string | null; position?: number; note?: string | null };
+export type AppGoal = { year: number; books: number | null; pages: number | null };
 export type AppLoan = { borrower: string | null; lentAt: string; dueAt: string | null; returnedAt: string | null; note: string | null };
 export type AppCopy = {
   format: string; binding: string | null; sprayedEdges: boolean; notes: string | null; store: string | null; addedAt: string;
@@ -57,7 +58,7 @@ export function appExport(userId: number) {
       { rating: number | null; text: string | null; spoiler: number; moods: string; pace: string | null } | undefined;
     const wish = db.prepare('SELECT note FROM wishlist WHERE user_id = ? AND book_id = ?').get(userId, b.id) as { note: string | null } | undefined;
     const lang = db.prepare('SELECT language FROM user_book_lang WHERE user_id = ? AND book_id = ?').get(userId, b.id) as { language: string } | undefined;
-    const lists = db.prepare(`SELECT l.name, l.description, l.created_at AS createdAt, li.added_at AS addedAt
+    const lists = db.prepare(`SELECT l.name, l.description, l.created_at AS createdAt, li.added_at AS addedAt, li.position, li.note
       FROM list_items li JOIN lists l ON l.id = li.list_id WHERE li.book_id = ? AND l.user_id = ? ORDER BY li.position`).all(b.id, userId) as ListRef[];
     const copies = (db.prepare(`SELECT c.*, s.name AS store FROM copies c LEFT JOIN stores s ON s.id = c.store_id
       WHERE c.book_id = ? AND c.owner_id = ? ORDER BY c.id`).all(b.id, userId) as Record<string, string | number | null>[]).map(c => ({
@@ -99,7 +100,8 @@ export function appExport(userId: number) {
     };
   });
   const follows = (db.prepare('SELECT author FROM author_follows WHERE user_id = ?').all(userId) as { author: string }[]).map(r => r.author);
-  return { format: 'bookshelv-app', version: 1, exportedAt: new Date().toISOString(), items, follows };
+  const goals = db.prepare('SELECT year, books, pages FROM reading_goals WHERE user_id = ? ORDER BY year').all(userId) as AppGoal[];
+  return { format: 'bookshelv-app', version: 1, exportedAt: new Date().toISOString(), items, follows, goals };
 }
 
 const isStamp = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/.test(v);
@@ -259,6 +261,17 @@ export function applyAppExtras(userId: number, book: BookRow, x: AppExtras, imp:
     db.prepare('UPDATE wishlist SET note = ? WHERE user_id = ? AND book_id = ?').run(note, userId, book.id);
   }
   return done;
+}
+
+/** Leseziele übernehmen (einmal je Job, beim Anlegen); ein Ziel im Konto für dasselbe Jahr bleibt */
+export function applyGoals(userId: number, goals: unknown, imp: number) {
+  if (!Array.isArray(goals)) return;
+  const num = (v: unknown, min: number, max: number) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? v as number : null);
+  for (const g of goals.slice(0, 100) as Partial<AppGoal>[]) {
+    const year = num(g?.year, 1900, 2999), books = num(g?.books, 1, 10_000), pages = num(g?.pages, 1, 10_000_000);
+    if (year && (books || pages) && db.prepare('INSERT OR IGNORE INTO reading_goals (user_id, year, books, pages) VALUES (?, ?, ?, ?)').run(userId, year, books, pages).changes)
+      journal.created(imp, 'reading_goals', { user_id: userId, year });
+  }
 }
 
 /** Gefolgte Autor*innen übernehmen (einmal je Job, beim Anlegen) */

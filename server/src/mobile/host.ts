@@ -282,12 +282,12 @@ const routes: Record<string, Handler> = {
   // Zusammenführen: lokale Bibliothek als Import-Job in das angemeldete Konto
   'POST /merge/start': async b => {
     if (!loggedIn()) throw new Error('Nicht bei der Instanz angemeldet');
-    const data = await localApi<{ items: unknown[]; follows: string[] }>('GET', '/me/export.json');
-    if (!data.items.length && !data.follows.length) return { id: null, empty: true };
+    const data = await localApi<{ items: unknown[]; follows: string[]; goals: unknown[] }>('GET', '/me/export.json');
+    if (!data.items.length && !data.follows.length && !data.goals.length) return { id: null, empty: true };
     const conflict = ['ask', 'mine', 'theirs'].includes(String(b.conflict)) ? b.conflict : 'ask';
     const visibility = ['private', 'instance', 'federated'].includes(String(b.visibility)) ? b.visibility : 'instance';
     const r = await remoteApi<{ id?: number; error?: string }>('POST', '/api/imports/jobs', {
-      source: 'bookshelv-app', filename: String(b.label ?? 'App'), items: data.items, follows: data.follows,
+      source: 'bookshelv-app', filename: String(b.label ?? 'App'), items: data.items, follows: data.follows, goals: data.goals,
       options: { copies: 'none', conflict, visibility, lists: true, reviews: true, wishlist: true }
     });
     if (r.status !== 200 || !r.data?.id) throw new Error(r.data?.error ?? `Fehler ${r.status}`);
