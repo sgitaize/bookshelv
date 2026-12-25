@@ -5,7 +5,7 @@
  * Mitglieder und Löschen bleiben bei der Besitzer*in. Mitglieder können die Liste selbst verlassen.
  */
 import { HTTPException } from 'hono/http-exception';
-import { db, tx } from '../db.ts';
+import { db, tx, lowerSql } from '../db.ts';
 import { friendSql, isBlocked, isFriend } from '../friends.ts';
 import { requireUser } from '../auth.ts';
 import { router, body, str, oneOf, idParam, notFound } from '../util.ts';
@@ -172,14 +172,14 @@ listRoutes.put('/lists/:id/order', async c => {
   return c.json({ ok: true });
 });
 
-/** Mitglied hinzufügen (nur Besitzer*in, nur aktive Konten der Instanz) */
+/** Mitglied hinzufügen (nur Besitzer*in, nur befreundete, aktive Konten) */
 listRoutes.post('/lists/:id/members', async c => {
   const u = requireUser(c);
   const l = ownList(u.id, idParam(c));
   const raw = (await body(c)).userId;
   const userId = Number.isInteger(raw) ? raw as number : 0;
   if (!userId || userId === u.id) throw new HTTPException(400, { message: 'Ungültige Person' });
-  if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND disabled = 0').get(userId) || isBlocked(u.id, userId)) throw notFound('Konto');
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND disabled = 0').get(userId) || !isFriend(u.id, userId) || isBlocked(u.id, userId)) throw notFound('Konto');
   if (membersOf(l.id).length >= MAX_MEMBERS) throw new HTTPException(400, { message: `Höchstens ${MAX_MEMBERS} Mitglieder` });
   const r = db.prepare('INSERT OR IGNORE INTO list_members (list_id, user_id) VALUES (?, ?)').run(l.id, userId);
   if (r.changes) notify(userId, 'list_shared', u.id, null, l.id);
@@ -260,7 +260,7 @@ listRoutes.get('/me/books', c => {
       OR EXISTS (SELECT 1 FROM copies WHERE book_id = b.id AND owner_id = :u AND removed_at IS NULL)
       OR EXISTS (SELECT 1 FROM wishlist WHERE book_id = b.id AND user_id = :u))
       OR :wishOnly = 1 AND EXISTS (SELECT 1 FROM wishlist WHERE book_id = b.id AND user_id = :u))
-      AND (lower(b.title) LIKE :q OR lower(b.authors) LIKE :q)
+      AND (${lowerSql('b.title')} LIKE :q OR ${lowerSql('b.authors')} LIKE :q)
       AND (:f = 'all' OR :f = COALESCE(ub.status, 'unread')
         OR :f = 'owned' AND EXISTS (SELECT 1 FROM copies WHERE book_id = b.id AND owner_id = :u AND removed_at IS NULL))
     ORDER BY CASE ub.status WHEN 'read' THEN 0 WHEN 'reading' THEN 1 ELSE 2 END, ub.favorite DESC, ub.finished_at DESC, b.title COLLATE NOCASE

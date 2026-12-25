@@ -8,18 +8,17 @@ import { friendSql, isBlocked } from '../friends.ts';
 import { requireUser, type User } from '../auth.ts';
 import { router, body, str, int, idParam, notFound } from '../util.ts';
 import { bookBrief } from './books.ts';
-import { notify } from '../notify.ts';
+import { notify, resetReminders } from '../notify.ts';
+import { isDay, today } from '../day.ts';
 import { enqueue, resolveHandle, handleOf, type Instance } from '../federation.ts';
 
 export const loanRoutes = router();
 
-const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-const today = () => new Date().toISOString().slice(0, 10);
 
 function date(v: unknown, fallback: string | null): string | null {
   if (v === undefined) return fallback;
   if (v === null || v === '') return null;
-  if (!isDate(v)) throw new HTTPException(400, { message: 'Datum im Format JJJJ-MM-TT' });
+  if (!isDay(v)) throw new HTTPException(400, { message: 'Datum im Format JJJJ-MM-TT' });
   return v as string;
 }
 
@@ -84,6 +83,8 @@ loanRoutes.get('/loans', c => {
     book: { id: r.bookId ?? null, title: r.title, subtitle: r.subtitle ?? null, authors: JSON.parse(r.authors), year: r.year ?? null, pages: r.pages ?? null, coverUrl: r.cover ? `/covers/${r.cover}` : null }
   }));
   return c.json({
+    // Namen ohne Konto, an die schon verliehen wurde (Vorschläge beim nächsten Mal)
+    names: (db.prepare(`SELECT borrower_name AS n FROM loans WHERE lender_id = ? AND borrower_name IS NOT NULL AND borrower_name != '–' GROUP BY lower(borrower_name) ORDER BY MAX(id) DESC LIMIT 30`).all(u.id) as { n: string }[]).map(r => r.n),
     lent: rows('l.lender_id = ? AND l.returned_at IS NULL', 'l.due_at IS NULL, l.due_at, l.lent_at', u.id),
     borrowed: [...rows('l.borrower_id = ? AND l.returned_at IS NULL', 'l.due_at IS NULL, l.due_at, l.lent_at', u.id), ...remote('rl.returned_at IS NULL')],
     history: rows('(l.lender_id = ? OR l.borrower_id = ?) AND l.returned_at IS NOT NULL', 'l.returned_at DESC LIMIT 50', u.id, u.id),
@@ -106,7 +107,7 @@ loanRoutes.post('/copies/:id/loans', async c => {
   if (!borrowerId && !borrowerName && !remote) throw new HTTPException(400, { message: 'An wen? Person auswählen oder Namen eingeben' });
   if (borrowerId === u.id) throw new HTTPException(400, { message: 'An dich selbst kannst du nicht verleihen' });
   if (borrowerId && (!db.prepare('SELECT 1 FROM users WHERE id = ? AND disabled = 0').get(borrowerId) || isBlocked(u.id, borrowerId))) throw notFound('Konto');
-  const lentAt = date(b.lentAt, today())!;
+  const lentAt = date(b.lentAt, today()) ?? today();
   const dueAt = date(b.dueAt, null);
   if (dueAt && dueAt < lentAt) throw new HTTPException(400, { message: 'Rückgabe kann nicht vor dem Verleihdatum liegen' });
   const id = Number(db.prepare(`
@@ -152,7 +153,7 @@ loanRoutes.post('/loans/:id/return', async c => {
   const u = requireUser(c);
   const loan = loanFor(u, idParam(c), false);
   if (loan.returned_at) return c.json({ ok: true });
-  const returnedAt = date((await body(c)).returnedAt, today())!;
+  const returnedAt = date((await body(c)).returnedAt, today()) ?? today();
   db.prepare('UPDATE loans SET returned_at = ? WHERE id = ?').run(returnedAt < loan.lent_at ? loan.lent_at : returnedAt, loan.id);
   // die jeweils andere Seite informieren
   const bookId = (db.prepare('SELECT book_id FROM copies WHERE id = ?').get(loan.copy_id) as { book_id: number }).book_id;
@@ -182,6 +183,8 @@ loanRoutes.patch('/loans/:id', async c => {
   const dueAt = date(b.dueAt, loan.due_at);
   if (dueAt && dueAt < loan.lent_at) throw new HTTPException(400, { message: 'Rückgabe kann nicht vor dem Verleihdatum liegen' });
   db.prepare('UPDATE loans SET due_at = ?, note = ? WHERE id = ?').run(dueAt, b.note === undefined ? loan.note : str(b.note, 500), loan.id);
+  // neue Frist → es darf wieder erinnert werden
+  if (dueAt !== loan.due_at) resetReminders(loan.id);
   if (loan.borrower_remote_id) offerRemote(loan.id);
   return c.json({ ok: true });
 });
@@ -192,6 +195,7 @@ loanRoutes.delete('/loans/:id', c => {
   const loan = loanFor(u, idParam(c), true);
   const inst = remoteInstanceOf(loan);
   db.prepare('DELETE FROM loans WHERE id = ?').run(loan.id);
+  resetReminders(loan.id);
   if (inst) enqueue({ type: 'LoanDelete', id: loan.id }, inst);
   return c.json({ ok: true });
 });
@@ -232,7 +236,7 @@ export function requestsFor(userId: number) {
   const rows = (where: string, ...args: number[]) =>
     (db.prepare(`${REQUEST_SELECT} WHERE ${where} ORDER BY r.created_at DESC LIMIT 100`).all(...args) as Array<RequestRow & Record<string, unknown>>).map(requestJson);
   return {
-    incoming: rows(`c.owner_id = ? AND r.status = 'pending'`, userId),
+    incoming: rows(`c.owner_id = ? AND r.status = 'pending' AND c.removed_at IS NULL`, userId),
     outgoing: rows(`r.requester_id = ? AND (r.status = 'pending' OR r.decided_at >= datetime('now', '-30 days'))`, userId)
   };
 }
@@ -270,6 +274,7 @@ loanRoutes.post('/loan-requests/:id/accept', async c => {
   const r = requestFor(idParam(c));
   if (r.owner_id !== u.id) throw notFound('Anfrage');
   if (r.status !== 'pending') throw new HTTPException(409, { message: 'Diese Anfrage ist schon erledigt' });
+  if (!db.prepare('SELECT 1 FROM copies WHERE id = ? AND removed_at IS NULL').get(r.copy_id)) throw new HTTPException(409, { message: 'Dieses Exemplar ist nicht mehr in deinem Regal' });
   if (openLoanFor(r.copy_id)) throw new HTTPException(409, { message: 'Dieses Exemplar ist schon verliehen' });
   const dueAt = date((await body(c)).dueAt, null);
   if (dueAt && dueAt < today()) throw new HTTPException(400, { message: 'Rückgabe kann nicht vor dem Verleihdatum liegen' });
@@ -282,6 +287,17 @@ loanRoutes.post('/loan-requests/:id/accept', async c => {
   notify(r.requester_id, 'loan_new', u.id, r.book_id, loanId);
   return c.json({ loanId });
 });
+
+/** Exemplar verlässt das Regal: offene Anfragen darauf ablehnen und Bescheid geben */
+export function closeRequests(copyId: number, ownerId: number) {
+  const open = db.prepare(`SELECT r.id, r.requester_id, c.book_id FROM loan_requests r JOIN copies c ON c.id = r.copy_id WHERE r.copy_id = ? AND r.status = 'pending'`)
+    .all(copyId) as { id: number; requester_id: number; book_id: number }[];
+  for (const r of open) {
+    db.prepare(`UPDATE loan_requests SET status = 'declined', decided_at = datetime('now') WHERE id = ?`).run(r.id);
+    db.prepare(`DELETE FROM notifications WHERE type = 'loan_request' AND ref_id = ? AND user_id = ?`).run(r.id, ownerId);
+    notify(r.requester_id, 'loan_declined', ownerId, r.book_id, r.id);
+  }
+}
 
 loanRoutes.post('/loan-requests/:id/decline', c => {
   const u = requireUser(c);

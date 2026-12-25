@@ -26,6 +26,10 @@ let r = await simon('POST', '/reads', { bookId: book.id, memberIds: [annaId], no
 check('read created', r.status === 200 && r.data.id, JSON.stringify(r));
 const id = r.data.id;
 check('anna invited', JSON.stringify((await anna('GET', '/notifications')).data).includes('buddy_invite'));
+// Vor dem Annehmen: Einladung sichtbar, aber weder Beiträge noch Lesestände
+let I = (await anna('GET', `/reads/${id}`)).data;
+check('invited before accept', I.invited === true && I.members.find(m => m.id === annaId).invited === true && I.members.every(m => m.position === 0), JSON.stringify(I.members));
+check('accept', (await anna('POST', `/reads/${id}/accept`)).status === 200 && (await anna('GET', `/reads/${id}`)).data.invited === false);
 check('ben not member', (await ben('GET', `/reads/${id}`)).status === 404);
 check('list for book', (await anna('GET', `/reads?book=${book.id}`)).data.some(x => x.id === id && x.members.length === 2));
 

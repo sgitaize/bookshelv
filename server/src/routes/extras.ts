@@ -5,17 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
-import { db } from '../db.ts';
+import { db, lowerSql } from '../db.ts';
+import { isDay } from '../day.ts';
 import { isFriend } from '../friends.ts';
 import { config } from '../config.ts';
 import { requireUser, type User } from '../auth.ts';
-import { router, body, str, int, oneOf, idParam, notFound } from '../util.ts';
+import { router, body, str, int, oneOf, idParam, notFound, lettersOnly } from '../util.ts';
 import * as journal from '../journal.ts';
 import { normalizeIsbn, fetchCover, deleteCoverFile } from '../catalog.ts';
 import { importIsbn, getBook, getBookByIsbn, bookBrief, bookJson, type BookRow } from './books.ts';
 import { setReading } from './reading.ts';
 import { imageType } from './social.ts';
-import { federate } from './reviews.ts';
+import { federate, MOODS, PACES } from './reviews.ts';
 import { selfUrl } from '../federation.ts';
 import { applyAppExtras, applyFollows, applyGoals, type AppExtras } from '../appsync.ts';
 
@@ -86,13 +87,12 @@ type ListRef = string | { name: string; createdAt?: string | null; addedAt?: str
 type ImportItem = {
   isbn?: string; title?: string; authors?: string[]; status?: string; rating?: number | null; review?: string | null;
   spoiler?: boolean; finishedAt?: string | null; startedAt?: string | null; addedAt?: string | null;
-  owned?: boolean; format?: string; binding?: string | null; resolve?: string[]; lists?: ListRef[];
+  owned?: boolean; format?: string; /** weitere eigene Ausgaben neben format (gedruckt + E-Book) */ formats?: string[]; binding?: string | null; resolve?: string[]; lists?: ListRef[];
   favorite?: boolean; wishlist?: boolean; dateUnknown?: boolean; policy?: string;
   /** nur aus der App (lokale Bibliothek → Konto): alles, was die CSV-Formate nicht kennen */
   app?: AppExtras;
 };
 
-const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 /** "2025-12-22 00:07:54" oder "2025-12-22" → SQLite-Zeitstempel, sonst null */
 const stamp = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/.test(v) ? (v.length === 10 ? `${v} 12:00:00` : v) : null);
 
@@ -107,9 +107,14 @@ async function findOrCreateBook(it: ImportItem, u: User, imp: number | null): Pr
     if (found) { if (found.created_by === u.id) journal.created(imp, 'books', { id: found.id }); return found; }
   }
   if (!title) return null;
-  // ohne ISBN (oder nicht im Katalog): gleichen Titel + Autor wiederverwenden, sonst manuell anlegen
-  const same = db.prepare('SELECT * FROM books WHERE lower(title) = lower(?) AND (isbn13 IS ? OR isbn13 IS NULL)').all(title, isbn) as BookRow[];
-  const match = same.find(b => !authors.length || (JSON.parse(b.authors) as string[]).some(a => a.toLowerCase() === authors[0].toLowerCase()));
+  // ohne ISBN (oder nicht im Katalog): gleichen Titel + Autor wiederverwenden, sonst manuell anlegen.
+  // Hat nur der Eintrag keine ISBN, passt auch ein vorhandenes Buch mit ISBN – am liebsten eins, das die Person schon führt
+  const same = db.prepare(`SELECT * FROM books WHERE ${lowerSql('title')} = ? AND (? IS NULL OR isbn13 IS NULL)
+    ORDER BY EXISTS (SELECT 1 FROM copies WHERE book_id = books.id AND owner_id = ?) DESC, EXISTS (SELECT 1 FROM user_books WHERE book_id = books.id AND user_id = ?) DESC, id`)
+    .all(title.toLowerCase(), isbn, u.id, u.id) as BookRow[];
+  // „Herbert, Frank“ und „Frank Herbert“ sind dieselbe Person
+  const nameKey = (n: string) => lettersOnly(n.toLowerCase()).split(' ').sort().join(' ');
+  const match = same.find(b => !authors.length || (JSON.parse(b.authors) as string[]).some(a => nameKey(a) === nameKey(authors[0])));
   if (match) return match;
   const r = db.prepare(`INSERT INTO books (isbn13, title, authors, source, created_by) VALUES (?, ?, ?, 'import', ?)`).run(isbn, title, JSON.stringify(authors), u.id);
   const id = Number(r.lastInsertRowid);
@@ -227,6 +232,7 @@ extraRoutes.post('/imports/:id/resolve', async c => {
 });
 
 let working = false;
+let lastJob = 0;
 /**
  * Passenger (Plesk) legt Apps ohne Anfragen nach ein paar Minuten schlafen – dann stünde der Import still,
  * bis jemand die Seite öffnet. Solange ein Import läuft, ruft sich der Server deshalb jede Minute selbst auf.
@@ -247,8 +253,10 @@ async function work() {
   working = true;
   try {
     for (;;) {
-      const job = db.prepare("SELECT * FROM imports WHERE status = 'running' ORDER BY id LIMIT 1").get() as ImportRow | undefined;
+      // laufende Importe kommen paketweise abwechselnd dran, damit ein großer die anderen nicht aufhält
+      const job = db.prepare("SELECT * FROM imports WHERE status = 'running' ORDER BY id <= ?, id LIMIT 1").get(lastJob) as ImportRow | undefined;
       if (!job) break;
+      lastJob = job.id;
       const queue = JSON.parse(job.queue ?? '[]') as ImportItem[];
       const user = db.prepare('SELECT * FROM users WHERE id = ?').get(job.user_id) as User | undefined;
       if (!queue.length || !user) {
@@ -321,7 +329,8 @@ async function importItems(u: User, items: ImportItem[], o: ImportOptions, imp: 
   // Unterschiede zum Bestand: ask = melden, mine = bookshelv behalten, theirs = Import übernehmen
   const basePolicy = oneOf(o.conflict, ['ask', 'mine', 'theirs'] as const, 'mine');
   const results: ImportResult[] = [];
-  for (const it of items) {
+  for (const item of items) {
+    const it = { ...item, app: item.app && typeof item.app === 'object' ? { ...item.app } : undefined };
     const policy = it.policy === 'mine' || it.policy === 'theirs' ? it.policy : basePolicy;
     try {
       const book = await findOrCreateBook(it, u, imp);
@@ -333,10 +342,12 @@ async function importItems(u: User, items: ImportItem[], o: ImportOptions, imp: 
       const ub = { user_id: u.id, book_id: book.id };
       // Exemplar
       const wantCopy = status !== 'want' && (copies === 'all' || (copies === 'owned' && it.owned));
-      const format = it.format === 'ebook' || it.format === 'audio' ? it.format : 'print';
-      if (wantCopy && !db.prepare('SELECT 1 FROM copies WHERE book_id = ? AND owner_id = ? AND format = ? AND removed_at IS NULL').get(book.id, u.id, format)) {
+      const formats = [...new Set([it.format, ...(Array.isArray(it.formats) ? it.formats : [])].map(f => (f === 'ebook' || f === 'audio' ? f : 'print')))];
+      for (const format of wantCopy ? formats : []) {
+        // auch entfernte zählen: Verkauftes oder Verschenktes kommt durch denselben Import nicht zurück ins Regal
+        if (db.prepare('SELECT 1 FROM copies WHERE book_id = ? AND owner_id = ? AND format = ?').get(book.id, u.id, format)) continue;
         const binding = format === 'print' && (it.binding === 'paperback' || it.binding === 'hardcover') ? it.binding : null;
-        const added = isDate(it.addedAt) ? `${it.addedAt} 12:00:00` : null;
+        const added = isDay(it.addedAt) ? `${it.addedAt} 12:00:00` : null;
         const id = Number(db.prepare(`INSERT INTO copies (book_id, owner_id, format, binding, created_at, quiet) VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')), ?)`)
           .run(book.id, u.id, format, binding, added, added ? 0 : 1).lastInsertRowid);
         journal.created(imp, 'copies', { id });
@@ -364,22 +375,30 @@ async function importItems(u: User, items: ImportItem[], o: ImportOptions, imp: 
       else if ((status === 'want' || it.wishlist) && o.wishlist !== false && (status !== 'want' || !cur || cur.status === 'unread')) {
         if (db.prepare('INSERT OR IGNORE INTO wishlist (user_id, book_id) VALUES (?, ?)').run(u.id, book.id).changes) { journal.created(imp, 'wishlist', ub); done.push('wishlist'); }
       }
-      // Lesestand
-      const finishedAt = isDate(it.finishedAt) ? it.finishedAt : undefined;
+      // Lesestand. Mehrfach gelesen: steht eine der Lektüren schon als erste im Konto, bleibt sie das (kein Widerspruch)
+      const again = Array.isArray(it.app?.rereads) ? it.app.rereads.filter(r => r && typeof r === 'object') : [];
+      const hit = cur?.finished_at && it.finishedAt !== cur.finished_at ? again.find(r => r.finishedAt === cur.finished_at) : undefined;
+      if (hit) {
+        const first = { startedAt: it.startedAt ?? null, finishedAt: it.finishedAt ?? null, rating: null };
+        it.startedAt = hit.startedAt; it.finishedAt = hit.finishedAt;
+        it.app = { ...it.app, rereads: again.map(r => (r === hit ? first : r)) };
+      }
+      const known = isDay(it.finishedAt) && !!db.prepare('SELECT 1 FROM rereads WHERE user_id = ? AND book_id = ? AND finished_at = ?').get(u.id, book.id, it.finishedAt);
+      const finishedAt = isDay(it.finishedAt) ? it.finishedAt : undefined;
       if (status !== 'unread' && status !== 'want') {
         const mineStatus = cur?.status ?? 'unread';
         if (mineStatus !== status && (mineStatus === 'unread' || take('status', mineStatus, status))) {
           journal.before(imp, 'user_books', ub);
           // Import: unbekannte Daten bleiben leer statt „heute“ (sonst stünde im Feed alles als heute gelesen)
           setReading(u.id, book.id, {
-            status, startedAt: isDate(it.startedAt) ? it.startedAt : null,
+            status, startedAt: isDay(it.startedAt) ? it.startedAt : null,
             finishedAt: status === 'read' || status === 'dnf' ? finishedAt ?? null : undefined
           });
           done.push('status');
-        } else if (mineStatus === status && (status === 'read' || status === 'dnf') && finishedAt && cur?.finished_at !== finishedAt
+        } else if (mineStatus === status && (status === 'read' || status === 'dnf') && finishedAt && cur?.finished_at !== finishedAt && !known
           && (!cur?.finished_at || take('finishedAt', cur.finished_at, finishedAt))) {
           journal.before(imp, 'user_books', ub);
-          setReading(u.id, book.id, { finishedAt });
+          setReading(u.id, book.id, { finishedAt, ...(isDay(it.startedAt) ? { startedAt: it.startedAt } : {}) });
           done.push('status');
         }
       }
@@ -392,15 +411,18 @@ async function importItems(u: User, items: ImportItem[], o: ImportOptions, imp: 
       // Bewertung
       const rating = typeof it.rating === 'number' && it.rating >= 0.5 && it.rating <= 5 ? Math.round(it.rating * 2) / 2 : null;
       const text = str(it.review, 10000);
-      if (o.reviews !== false && (rating || text)) {
+      // Stimmungen und Tempo hängen an der Bewertung – auch ohne Sterne und Text (so lassen sie sich auch von Hand eintragen)
+      const moods = (Array.isArray(it.app?.moods) ? it.app.moods : []).filter(m => MOODS.includes(m));
+      const pace = it.app?.pace && PACES.includes(it.app.pace) ? it.app.pace : null;
+      if (o.reviews !== false && (rating || text || moods.length || pace)) {
         const rev = db.prepare('SELECT id, rating, text FROM reviews WHERE book_id = ? AND user_id = ?').get(book.id, u.id) as { id: number; rating: number | null; text: string | null } | undefined;
         if (!rev) {
           // Zeitpunkt der Bewertung = gelesen am (bzw. hinzugefügt am); ohne Datum still (nicht im Feed)
-          const when = finishedAt ?? (isDate(it.addedAt) ? it.addedAt : null);
+          const when = finishedAt ?? (isDay(it.addedAt) ? it.addedAt : null);
           const ts = when ? `${when} 12:00:00` : null;
-          const id = Number(db.prepare(`INSERT INTO reviews (book_id, user_id, rating, text, visibility, spoiler, created_at, updated_at, quiet)
-            VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')), ?)`)
-            .run(book.id, u.id, rating, text, visibility, it.spoiler ? 1 : 0, ts, ts, ts ? 0 : 1).lastInsertRowid);
+          const id = Number(db.prepare(`INSERT INTO reviews (book_id, user_id, rating, text, visibility, spoiler, moods, pace, created_at, updated_at, quiet)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), COALESCE(?, datetime('now')), ?)`)
+            .run(book.id, u.id, rating, text, visibility, it.spoiler ? 1 : 0, JSON.stringify(moods), pace, ts, ts, ts && (rating || text) ? 0 : 1).lastInsertRowid);
           journal.created(imp, 'reviews', { id });
           federate(book.id, u.id, null);
           done.push('review');

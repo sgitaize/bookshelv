@@ -169,7 +169,10 @@ reviewRoutes.post('/reviews/:id/comments', async c => {
   const text = str((await body(c)).text, 2000);
   if (!text) throw new HTTPException(400, { message: 'Kommentar ist leer' });
   db.prepare('INSERT INTO comments (review_id, user_id, text) VALUES (?, ?, ?)').run(review.id, u.id, text);
+  // wem die Bewertung gehört und wer dort schon mitgeschrieben hat (Blockierte filtert notify)
+  const others = db.prepare('SELECT DISTINCT user_id FROM comments WHERE review_id = ? AND user_id NOT IN (?, ?)').all(review.id, u.id, review.user_id) as { user_id: number }[];
   notify(review.user_id, 'comment', u.id, review.book_id, review.id);
+  for (const o of others) notify(o.user_id, 'comment_reply', u.id, review.book_id, review.id);
   return c.json(bookReviews(review.book_id, u));
 });
 

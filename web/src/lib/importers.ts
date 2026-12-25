@@ -6,8 +6,10 @@
 export type ImportItem = {
   isbn?: string; title?: string; authors?: string[]; status: 'read' | 'reading' | 'unread' | 'dnf' | 'want';
   rating?: number | null; review?: string | null; spoiler?: boolean; finishedAt?: string | null; addedAt?: string | null;
-  owned?: boolean; format?: 'print' | 'ebook' | 'audio'; binding?: 'paperback' | 'hardcover' | null; startedAt?: string | null;
+  owned?: boolean; format?: 'print' | 'ebook' | 'audio'; formats?: string[]; binding?: 'paperback' | 'hardcover' | null; startedAt?: string | null;
   lists?: (string | ListRef)[]; resolve?: string[]; favorite?: boolean; wishlist?: boolean; dateUnknown?: boolean;
+  /** weitere Lektüren, Stimmungen und Tempo (StoryGraph, eigener Export) */
+  app?: { rereads?: { startedAt: string | null; finishedAt: string | null; rating: null }[]; moods?: string[]; pace?: string | null };
   /** nur Booky, nur im Browser: alle Listen des Buchs (für die Auswahl je Liste), wird vor dem Hochladen entfernt */
   booky?: { key: string; refs: (ListRef & { std?: string })[] };
 };
@@ -46,17 +48,31 @@ export function parseCsv(text: string): string[][] {
 
 const isbnOf = (v: string | undefined) => (v ?? '').replace(/[^0-9Xx]/g, '') || undefined;
 /** "2024/03/17" oder "2024-03-17" → "2024-03-17" */
+const real = (y: string, m: string, d: string) => {
+  const s = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`, t = new Date(`${s}T00:00:00Z`);
+  return !isNaN(+t) && t.toISOString().slice(0, 10) === s ? s : null;
+};
 export const dateOf = (v: string | undefined) => {
   const t = (v ?? '').trim();
   let m = t.match(/(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})/);
-  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if (m) return real(m[1], m[2], m[3]);
   // 17.03.2024 (deutsch) bzw. 03/17/2024 (US)
   m = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
-  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if (m) return real(m[3], m[2], m[1]);
   m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) return Number(m[1]) > 12 ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  if (m) return Number(m[1]) > 12 ? real(m[3], m[2], m[1]) : real(m[3], m[1], m[2]);
   return null;
 };
+const split = (v: string | undefined, sep: RegExp) => (v ?? '').split(sep).map(x => x.trim()).filter(Boolean);
+/** Mehrere Lesezeiträume „2022/01/03-2022/02/01, 2024/05/09“ bzw. „2022-01-03..2022-02-01; …“, älteste zuerst */
+export function periodsOf(v: string | undefined) {
+  const D = String.raw`\d{4}[/.-]\d{1,2}[/.-]\d{1,2}`;
+  return split(v, /[,;]/).flatMap(p => {
+    const m = p.match(new RegExp(`^(?:(${D})?\\s*(?:-|–|\\.\\.)\\s*)?(${D})$`));
+    const finishedAt = m && dateOf(m[2]);
+    return finishedAt ? [{ startedAt: (m[1] && dateOf(m[1])) || null, finishedAt, rating: null }] : [];
+  }).sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
+}
 const authorsOf = (...vals: (string | undefined)[]) =>
   vals.flatMap(v => (v ?? '').split(',')).map(a => a.trim()).filter(Boolean);
 const stripHtml = (v: string | undefined) =>
@@ -108,6 +124,8 @@ export function convert(rows: string[][]): { source: ImportSource; items: Import
     if (source === 'storygraph') {
       const st = (get(r, 'read status') ?? '').toLowerCase();
       const format = (get(r, 'format') ?? '').toLowerCase();
+      const [first, ...again] = periodsOf(get(r, 'dates read'));
+      const moods = split(get(r, 'moods')?.toLowerCase(), /,/), pace = get(r, 'pace')?.toLowerCase() || null;
       return {
         isbn: isbnOf(get(r, 'isbn/uid')),
         title: get(r, 'title'),
@@ -115,14 +133,30 @@ export function convert(rows: string[][]): { source: ImportSource; items: Import
         status: st === 'read' ? 'read' : st === 'currently-reading' ? 'reading' : st === 'to-read' ? 'want' : st === 'did-not-finish' ? 'dnf' : 'unread',
         rating: Number(get(r, 'star rating')) || null,
         review: stripHtml(get(r, 'review')),
-        finishedAt: dateOf(get(r, 'last date read')),
+        startedAt: first?.startedAt ?? null,
+        finishedAt: first?.finishedAt ?? dateOf(get(r, 'last date read')),
+        lists: split(get(r, 'tags'), /,/),
+        ...(again.length || moods.length || pace ? { app: { rereads: again, moods, pace } } : {}),
         addedAt: dateOf(get(r, 'date added')),
         owned: (get(r, 'owned?') ?? '').toLowerCase() === 'yes',
         format: format === 'digital' ? 'ebook' : format === 'audio' ? 'audio' : 'print',
         binding: format === 'hardcover' ? 'hardcover' : format === 'paperback' ? 'paperback' : null
       };
     }
-    return fromMapping(r, mapping, scale);
+    const it = fromMapping(r, mapping, scale);
+    if (!it || source !== 'bookshelv') return it;
+    // eigener Export: mehrere Ausgaben, Einband, Wunschliste und weitere Lektüren stehen in eigenen Spalten
+    const formats = split(get(r, 'format'), /\+/), again = periodsOf(get(r, 'rereads'));
+    const moods = split(get(r, 'moods'), /;/), pace = get(r, 'pace') || null;
+    const authors = get(r, 'authors') ?? '';
+    return {
+      ...it, authors: split(authors, authors.includes(';') ? /;/ : /,/),
+      format: (formats[0] as ImportItem['format']) ?? 'print', formats,
+      binding: (['paperback', 'hardcover'] as const).find(b => b === get(r, 'binding')) ?? null,
+      status: it.status === 'unread' && !it.owned && get(r, 'wishlist') === 'yes' ? 'want' : it.status,
+      wishlist: get(r, 'wishlist') === 'yes', favorite: get(r, 'favorite') === 'yes',
+      ...(again.length || moods.length || pace ? { app: { rereads: again, moods, pace } } : {})
+    };
   });
   return { source, items: items.filter((x): x is ImportItem => !!x && !!(x.title || x.isbn)) };
 }
@@ -176,13 +210,23 @@ export function ratingScale(data: string[][], col: number) {
 const statusOf = (v: string): ImportItem['status'] => {
   const s = v.toLowerCase().trim();
   if (!s) return 'unread';
-  if (/did.?not.?finish|dnf|abgebrochen|aufgegeben|abandon/.test(s)) return 'dnf';
+  if (/did.?not.?finish|dnf|abgebrochen|aufgegeben|abandon|unfinished|not finished|nicht (beendet|fertig|zu ende)/.test(s)) return 'dnf';
+  // vor „reading“ prüfen: „Finished reading“ heißt gelesen
+  if (/\b(finished|completed|beendet|ausgelesen|durchgelesen)\b/.test(s)) return 'read';
   if (/currently|reading|lese ich|am lesen|lesend|in progress|in arbeit|begonnen|aktuell|^lese/.test(s)) return 'reading';
   if (/to.?read|want|wunsch|tbr|will lesen|möchte|moechte|später|merkliste|wishlist|ungelesen geplant|planned/.test(s)) return 'want';
   if (/^(read|gelesen|finished|done|fertig|beendet|completed|ja|yes|true|1|x)$|^gelesen|^read$/.test(s)) return 'read';
   return 'unread';
 };
 const yes = (v: string) => /^(yes|ja|true|1|x|y|owned|besessen|vorhanden|✓|✔)$/i.test(v.trim()) || Number(v) > 0;
+
+/** „Frank Herbert, Brian Herbert“ sind zwei Personen, „Herbert, Frank“ ist eine (Nachname zuerst) */
+export function personsOf(v: string): string[] {
+  return split(v, /;| & | und | and |\|/).flatMap(p => {
+    const parts = split(p, /,/);
+    return parts.length === 2 && !parts[0].includes(' ') ? [`${parts[1]} ${parts[0]}`] : parts;
+  });
+}
 
 export function fromMapping(r: string[], m: Mapping, scale = 5): ImportItem | null {
   const g = (f: Field) => (m[f] >= 0 ? (r[m[f]] ?? '').trim() : '');
@@ -198,7 +242,7 @@ export function fromMapping(r: string[], m: Mapping, scale = 5): ImportItem | nu
   const audio = /audio|hörbuch|audible|mp3|cd/.test(fmt);
   const status = statusOf(g('status')) === 'unread' && g('finished') ? 'read' : statusOf(g('status'));
   return {
-    isbn, title, authors: authorsOf(g('authors').replace(/;| & | und | and /g, ',')),
+    isbn, title, authors: personsOf(g('authors')),
     status,
     rating: rating >= 0.5 ? Math.min(5, rating) : null,
     review: stripHtml(g('review')),

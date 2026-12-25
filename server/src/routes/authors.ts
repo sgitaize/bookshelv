@@ -11,7 +11,7 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { router, body, str, lettersOnly } from '../util.ts';
-import { dnbQuery, type BookData } from '../catalog.ts';
+import { dnbQuery, dnbTroubleSince, type BookData } from '../catalog.ts';
 import { notifyRemote } from '../notify.ts';
 import { getBookByIsbn } from './books.ts';
 
@@ -38,6 +38,7 @@ function languageFor(author: string): string {
 
 /** Eine Person prüfen; gibt die neu gemeldeten Release-IDs zurück */
 export async function checkAuthor(author: string): Promise<number[]> {
+  const startedAt = Date.now();
   const y = year();
   const check = db.prepare('SELECT * FROM author_checks WHERE author = ?').get(author) as { seeded: number } | undefined;
   const lang = languageFor(author);
@@ -47,6 +48,8 @@ export async function checkAuthor(author: string): Promise<number[]> {
   const forms = [clean, ...(parts.length > 1 && !clean.includes(',') ? [`${parts.at(-1)}, ${parts.slice(0, -1).join(' ')}`] : [])];
   const raw: BookData[] = [];
   for (const f of forms) raw.push(...await dnbQuery(`per="${f}" and jhr>=${y - 1} and mat=books`, 60));
+  // DNB gestört: nichts eintragen, beim nächsten Lauf erneut – sonst gälten alte Titel später als Neuerscheinung
+  if (dnbTroubleSince(startedAt)) return [];
   const hits = raw
     .filter(b => b.year && b.year >= y - 1 && hasAuthor(b, author) && (!b.language || b.language === lang) && !VARIANT.test(`${b.title} ${b.subtitle ?? ''}`));
   const byTitle = new Map<string, BookData>();
@@ -59,6 +62,7 @@ export async function checkAuthor(author: string): Promise<number[]> {
     // Gegenprobe: denselben Titel ohne Jahresgrenze suchen – ältere Ausgabe vorhanden ⇒ Neuauflage
     const older = (await dnbQuery(`per="${author.replace(/"/g, '')}" and tit="${b.title.replace(/"/g, '')}"`, 30))
       .some(o => o.year && o.year < y - 1 && normTitle(o.title) === k);
+    if (dnbTroubleSince(startedAt)) return []; // Gegenprobe unsicher → der Titel kommt beim nächsten Lauf wieder dran
     const r = insert.run(author, k, b.title, b.isbn13, b.year, older ? 0 : 1);
     if (r.changes && !older) fresh.push(Number(r.lastInsertRowid));
     await new Promise(res => setTimeout(res, 300));

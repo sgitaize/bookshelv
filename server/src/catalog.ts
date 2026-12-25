@@ -37,6 +37,8 @@ const coverDir = path.join(config.dataDir, 'covers');
 
 // Zeitpunkt der letzten gestörten DNB-Antwort (429/5xx/Zeitüberschreitung) – sonst sieht „nicht gefunden“ aus wie „gibt es nicht“
 let dnbTroubleAt = 0;
+/** Kam seit `since` eine DNB-Antwort nicht oder nur als Fehler an? Dann heißt „keine Treffer“ nichts */
+export const dnbTroubleSince = (since: number) => dnbTroubleAt >= since;
 export const dnbUnavailable = () => Date.now() - dnbTroubleAt < 5 * 60_000;
 function dnbTrouble(url: string, why: string) {
   if (!url.startsWith('https://services.dnb.de/')) return;
@@ -48,13 +50,14 @@ function dnbTrouble(url: string, why: string) {
 // damit die Testsuite nicht an einer gedrosselten DNB scheitert
 const catalogProxy = process.env.BOOKSHELV_CATALOG_PROXY;
 
-async function get(url: string, timeoutMs = 8000): Promise<Response | null> {
+async function get(url: string, timeoutMs = 8000, onTrouble?: () => void): Promise<Response | null> {
   try {
     const res = await fetch(catalogProxy ? `${catalogProxy}/?url=${encodeURIComponent(url)}` : url, { headers: { 'User-Agent': config.userAgent }, signal: AbortSignal.timeout(timeoutMs) });
-    if (res.status === 429 || res.status >= 500) dnbTrouble(url, `HTTP ${res.status}`);
+    if (res.status === 429 || res.status >= 500) { dnbTrouble(url, `HTTP ${res.status}`); onTrouble?.(); }
     return res.ok ? res : null;
   } catch (e) {
     dnbTrouble(url, String((e as Error)?.name ?? e));
+    onTrouble?.();
     return null;
   }
 }
@@ -249,7 +252,8 @@ function marcGenres(fields: (tag: string) => string[][]): string[] {
   for (const subs of fields('653')) for (const a of subs) {
     // "(VLB-WN)2121: Taschenbuch / Belletristik/Krimis, Thriller, Spionage" → "Krimis, Thriller, Spionage"
     const m = a.match(/^\(VLB-WN\)\d+:\s*(.*)$/);
-    if (m) genres.push(...m[1].split('/').map(x => x.trim()).filter(x => x && !/^(Taschenbuch|Hardcover|Softcover)$/i.test(x)));
+    // davor steht die Art der Ausgabe („Hardcover, Softcover / Kinder- und Jugendbücher“) – die ist kein Genre
+    if (m) genres.push(...m[1].replace(/^[^/]*\s\/\s/, '').split('/').map(x => x.trim()).filter(x => x && !/^(Taschenbuch|Hardcover|Softcover)(, (Hardcover|Softcover|Taschenbuch))*$/i.test(x)));
   }
   // zu allgemein, steht bei fast jedem Roman
   return [...new Set(genres)].filter(g => g !== 'Fiktionale Darstellung');
@@ -496,8 +500,8 @@ export async function searchCatalog(q: string, opts: { fast?: boolean } = {}): P
 
 // ---------- Cover ----------
 
-async function downloadImage(url: string): Promise<{ buf: Buffer; ext: string } | null> {
-  const res = await get(url, 10000);
+async function downloadImage(url: string, onTrouble: () => void): Promise<{ buf: Buffer; ext: string } | null> {
+  const res = await get(url, 10000, onTrouble);
   if (!res) return null;
   const type = res.headers.get('content-type') ?? '';
   const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : type.includes('jpeg') || type.includes('jpg') ? 'jpg' : null;
@@ -508,7 +512,7 @@ async function downloadImage(url: string): Promise<{ buf: Buffer; ext: string } 
   return { buf, ext };
 }
 
-async function findCoverImage(hint: CoverHint) {
+async function findCoverImage(hint: CoverHint, onTrouble: () => void) {
   const tries: string[] = [];
   if (hint.ol) tries.push(`https://covers.openlibrary.org/b/id/${hint.ol}-L.jpg`);
   if (hint.gb) tries.push(`https://books.google.com/books/content?id=${encodeURIComponent(hint.gb)}&printsec=frontcover&img=1&zoom=1`);
@@ -517,7 +521,7 @@ async function findCoverImage(hint: CoverHint) {
     tries.push(`https://portal.dnb.de/opac/mvb/cover?isbn=${hint.isbn}`);
   }
   for (const url of tries) {
-    const img = await downloadImage(url);
+    const img = await downloadImage(url, onTrouble);
     if (img) return img;
   }
   return null;
@@ -569,9 +573,11 @@ export async function previewCover(hint: CoverHint): Promise<{ file: string; ext
     if (fs.existsSync(file)) return { file, ext };
   }
   if (fs.existsSync(path.join(previewDir, `${key}.none`))) return null;
-  const img = await findCoverImage(hint);
+  let trouble = false;
+  const img = await findCoverImage(hint, () => { trouble = true; });
   if (!img) {
-    fs.writeFileSync(path.join(previewDir, `${key}.none`), '');
+    // „kein Cover“ nur merken, wenn alle Dienste wirklich geantwortet haben – eine Störung soll nicht 30 Tage nachwirken
+    if (!trouble) fs.writeFileSync(path.join(previewDir, `${key}.none`), '');
     return null;
   }
   const file = path.join(previewDir, `${key}.${img.ext}`);

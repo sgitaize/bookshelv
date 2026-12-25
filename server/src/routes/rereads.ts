@@ -4,37 +4,40 @@
  * Statistik, Jahresrückblick und „gelesen <Jahr>“ zählen jede beendete Lektüre einzeln.
  */
 import { HTTPException } from 'hono/http-exception';
-import { db } from '../db.ts';
+import { db, REREADS } from '../db.ts';
 import { requireUser } from '../auth.ts';
-import { router, body, idParam, notFound } from '../util.ts';
+import { router, body, idParam, int, notFound } from '../util.ts';
 import { getBook } from './books.ts';
 import { rating } from './reviews.ts';
-import { today } from './reading.ts';
+import { isDay, today } from '../day.ts';
 
 export const rereadRoutes = router();
 
-type RereadRow = { id: number; user_id: number; book_id: number; started_at: string | null; finished_at: string | null; rating: number | null; created_at: string };
+type RereadRow = { id: number; user_id: number; book_id: number; started_at: string | null; finished_at: string | null; rating: number | null; progress: number | null; created_at: string };
 
 const MAX = 100;
-const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-export const rereadJson = (r: RereadRow) => ({ id: r.id, startedAt: r.started_at, finishedAt: r.finished_at, rating: r.rating });
+export const rereadJson = (r: RereadRow) => ({ id: r.id, startedAt: r.started_at, finishedAt: r.finished_at, rating: r.rating, progress: r.progress });
 
 export const rereadsOf = (userId: number, bookId: number) =>
   (db.prepare(`SELECT * FROM rereads WHERE user_id = ? AND book_id = ? ORDER BY COALESCE(finished_at, '9999'), COALESCE(started_at, ''), id`)
     .all(userId, bookId) as RereadRow[]).map(rereadJson);
 
+/** Lektüre, die gerade läuft (ohne Ende) */
+export const openReread = (userId: number, bookId: number) =>
+  db.prepare(`SELECT * FROM ${REREADS} WHERE user_id = ? AND book_id = ? AND finished_at IS NULL ORDER BY id DESC LIMIT 1`).get(userId, bookId) as RereadRow | undefined;
+
 /** beendete Lektüren (erste + weitere) einer Person, deren Ende mit `prefix` beginnt (z. B. Jahr) */
 export const readCount = (userId: number, prefix = '') => (db.prepare(`
   SELECT (SELECT COUNT(*) FROM user_books WHERE user_id = :u AND status = 'read' ${prefix ? 'AND finished_at LIKE :p' : ''})
-       + (SELECT COUNT(*) FROM rereads WHERE user_id = :u AND finished_at IS NOT NULL ${prefix ? 'AND finished_at LIKE :p' : ''}) AS n
+       + (SELECT COUNT(*) FROM ${REREADS} WHERE user_id = :u AND finished_at IS NOT NULL ${prefix ? 'AND finished_at LIKE :p' : ''}) AS n
 `).get(prefix ? { u: userId, p: `${prefix}%` } : { u: userId }) as { n: number }).n;
 
 function values(b: Record<string, unknown>, cur?: RereadRow) {
   const date = (v: unknown, fallback: string | null) => {
     if (v === undefined) return fallback;
     if (v === null || v === '') return null;
-    if (!isDate(v)) throw new HTTPException(400, { message: 'Datum im Format JJJJ-MM-TT' });
+    if (!isDay(v)) throw new HTTPException(400, { message: 'Datum im Format JJJJ-MM-TT' });
     return v as string;
   };
   const startedAt = date(b.startedAt, cur?.started_at ?? null), finishedAt = date(b.finishedAt, cur?.finished_at ?? null);
@@ -70,8 +73,14 @@ rereadRoutes.post('/books/:id/rereads', async c => {
 rereadRoutes.patch('/rereads/:id', async c => {
   const u = requireUser(c);
   const r = own(u.id, idParam(c));
-  const v = values(await body(c), r);
-  db.prepare('UPDATE rereads SET started_at = ?, finished_at = ?, rating = ? WHERE id = ?').run(v.startedAt, v.finishedAt, v.rating, r.id);
+  const b = await body(c);
+  const v = values(b, r);
+  let progress = b.progress === undefined ? r.progress : int(b.progress, 0, 100000);
+  const pages = getBook(r.book_id)?.pages;
+  // letzte Seite erreicht → fertig (wie bei der ersten Lektüre)
+  if (b.progress !== undefined && pages && progress !== null && progress >= pages) v.finishedAt ??= today();
+  if (v.finishedAt) progress = null;
+  db.prepare('UPDATE rereads SET started_at = ?, finished_at = ?, rating = ?, progress = ? WHERE id = ?').run(v.startedAt, v.finishedAt, v.rating, progress, r.id);
   return c.json(rereadsOf(u.id, r.book_id));
 });
 

@@ -29,6 +29,7 @@ import { channelRoutes } from './routes/channels.ts';
 import { router } from './util.ts';
 import { translate } from './i18n.ts';
 import { localGuard } from './local.ts';
+import { withToday } from './day.ts';
 
 export const app = router();
 
@@ -49,6 +50,7 @@ app.use(secureHeaders({
 }));
 app.use('/api/*', csrf());
 app.use('/api/*', loadUser);
+app.use('/api/*', withToday);
 app.use('/api/*', localGuard);
 
 app.route('/api', authRoutes);

@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import { HTTPException } from 'hono/http-exception';
-import { db, tx } from '../db.ts';
+import { db, tx, lowerSql } from '../db.ts';
 import { friendSql } from '../friends.ts';
 import { wishAvailable } from '../notify.ts';
 import { requireUser, type User } from '../auth.ts';
 import { dnbUnavailable, lookupIsbnFast, normalizeIsbn, searchCatalog, fetchCover, previewCover, deleteCoverFile, type BookData, type CoverHint } from '../catalog.ts';
 import { router, body, str, int, oneOf, idParam, notFound } from '../util.ts';
-import { setReading, readingJson, READ_STATUS, today, type ReadingRow } from './reading.ts';
-import { openLoanFor } from './loans.ts';
+import { setReading, checkDates, rebaseProgress, readingJson, READ_STATUS, type ReadingRow } from './reading.ts';
+import { isDay, today } from '../day.ts';
+import { openLoanFor, closeRequests } from './loans.ts';
 import { rereadsOf } from './rereads.ts';
 import { langOf, LANG_CODE } from '../lang.ts';
 
@@ -82,6 +83,7 @@ function enrichBook(id: number, first: BookData, full: Promise<BookData | null>)
     const keys = Object.keys(now).filter(k => row[k] === was[k] && now[k] !== was[k]);
     if (keys.length) db.prepare(`UPDATE books SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`)
       .run(...keys.map(k => now[k] as string | number | null), id);
+    if (keys.includes('pages')) rebaseProgress(id, row.pages as number | null, now.pages as number | null);
   }).catch(() => {});
 }
 
@@ -119,7 +121,7 @@ const ownersOf = (bookId: number, me: number) => (db.prepare(`
 /** Bücher, die in dieser Instanz schon jemand erfasst hat: sofort da und mit geprüften Daten → vor den Katalog */
 function knownBooks(q: string, me: number) {
   const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 1).slice(0, 6);
-  const known = words.length ? db.prepare(`SELECT * FROM books WHERE ${words.map(() => `(lower(title) LIKE ? OR lower(COALESCE(subtitle, '')) LIKE ? OR lower(authors) LIKE ?)`).join(' AND ')}
+  const known = words.length ? db.prepare(`SELECT * FROM books WHERE ${words.map(() => `(${lowerSql('title')} LIKE ? OR ${lowerSql("COALESCE(subtitle, '')")} LIKE ? OR ${lowerSql('authors')} LIKE ?)`).join(' AND ')}
     ORDER BY (SELECT COUNT(*) FROM copies c WHERE c.book_id = books.id) DESC LIMIT 10`)
     .all(...words.flatMap(w => Array(3).fill(`%${w.replace(/[%_]/g, '')}%`))) as BookRow[] : [];
   return known.map(b => ({
@@ -294,6 +296,7 @@ bookRoutes.patch('/books/:id', async c => {
     b.pages !== undefined ? int(b.pages, 1, 100000) : book.pages,
     book.id
   );
+  rebaseProgress(book.id, book.pages, getBook(book.id)!.pages);
   return c.json(bookJson(getBook(book.id)!));
 });
 
@@ -373,15 +376,18 @@ bookRoutes.post('/copies', async c => {
   const bookId = int(b.bookId, 1, Number.MAX_SAFE_INTEGER);
   if (!bookId || !getBook(bookId)) throw notFound('Buch');
   const f = copyFields(b);
+  // Lesestatus gleich mit setzen (gehört zur Person, nicht zum Exemplar), optional mit Datum („gelesen am …“ schon beim Eintragen)
+  const day = (v: unknown) => (v === '' ? null : isDay(v) && v <= today() ? v : undefined);
+  const status = b.readStatus === undefined ? undefined : oneOf(b.readStatus, READ_STATUS, 'unread');
+  const patch = { status, startedAt: day(b.startedAt), finishedAt: day(b.finishedAt) };
+  // vor dem Anlegen prüfen – sonst stünde das Exemplar trotz Fehlermeldung im Regal
+  if (status) checkDates(u.id, bookId, patch);
   const id = Number(db.prepare(`INSERT INTO copies (book_id, owner_id, format, binding, sprayed_edges, notes, store_id, duration_min, owner_unsure) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(bookId, u.id, f.format, f.binding, f.sprayed, f.notes, f.storeId, f.durationMin, f.unsure).lastInsertRowid);
-  // Lesestatus gleich mit setzen (gehört zur Person, nicht zum Exemplar)
-  // optional mit Datum („gelesen am …“ schon beim Eintragen)
-  const day = (v: unknown) => (v === '' ? null : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= today() ? v : undefined);
   // gleicher Status ohne neue Daten → nichts anfassen (sonst gingen z. B. importierte Lesedaten verloren)
   const cur = db.prepare('SELECT status FROM user_books WHERE user_id = ? AND book_id = ?').get(u.id, bookId) as { status: string } | undefined;
   const same = cur?.status === b.readStatus && b.finishedAt === undefined && b.startedAt === undefined;
-  if (b.readStatus !== undefined && !same) setReading(u.id, bookId, { status: oneOf(b.readStatus, READ_STATUS, 'unread'), startedAt: day(b.startedAt), finishedAt: day(b.finishedAt) });
+  if (status && !same) setReading(u.id, bookId, patch);
   // jetzt im Regal → nicht mehr auf der Wunschliste
   db.prepare('DELETE FROM wishlist WHERE user_id = ? AND book_id = ?').run(u.id, bookId);
   // erstes eigenes Exemplar dieses Buchs → Freund*innen mit Wunschliste Bescheid geben
@@ -486,6 +492,7 @@ bookRoutes.delete('/copies/:id', async c => {
   const cp = ownCopy(u, idParam(c), mode === 'purge');
   if (db.prepare('SELECT 1 FROM loans WHERE copy_id = ? AND returned_at IS NULL').get(cp.id as number))
     throw new HTTPException(409, { message: 'Dieses Exemplar ist gerade verliehen – erst als zurückbekommen markieren' });
+  closeRequests(cp.id as number, u.id);
   if (mode === 'purge') db.prepare('DELETE FROM copies WHERE id = ?').run(cp.id as number);
   else db.prepare(`UPDATE copies SET removed_at = datetime('now'), removed_reason = ? WHERE id = ?`)
     .run(oneOf(b.reason, REMOVE_REASONS, 'other'), cp.id as number);
@@ -560,15 +567,37 @@ export function seriesBooks(name: string, userId: number) {
   }));
 }
 
+type Volume = ReturnType<typeof seriesBooks>[number];
+/**
+ * Mehrere Ausgaben desselben Bands (Taschenbuch + Sonderausgabe) sind ein Band: gelesen, sobald eine Ausgabe gelesen ist.
+ * Gezeigt wird die eigene Ausgabe. Bücher ohne Bandnummer gelten nur bei gleichem Titel als dasselbe.
+ */
+function volumesOf(books: Volume[]) {
+  const RANK: Record<string, number> = { read: 4, reading: 3, dnf: 2, unread: 1 };
+  const by = new Map<string, Volume[]>();
+  for (const b of books) { const k = b.index != null ? `#${b.index}` : b.title.toLocaleLowerCase('de'); by.set(k, [...(by.get(k) ?? []), b]); }
+  const volumes = [...by.values()].map(eds => {
+    const status = [...eds].sort((a, b) => RANK[b.status] - RANK[a.status])[0].status;
+    const show = eds.find(e => e.owned) ?? eds.find(e => e.status === status) ?? eds[0];
+    return { ...show, status, owned: eds.some(e => e.owned), friends: Math.max(...eds.map(e => e.friends)) };
+  });
+  // nächster Band: erster ungelesene nach dem höchsten gelesenen
+  const lastRead = volumes.reduce((n, b, i) => (b.status === 'read' ? i : n), -1);
+  const next = volumes.slice(lastRead + 1).find(b => b.status !== 'read' && b.status !== 'dnf') ?? null;
+  // ganze Bandnummern bis zum höchsten bekannten Band, die hier niemand erfasst hat
+  const known = new Set(volumes.map(v => v.index));
+  const top = Math.min(200, Math.floor(Math.max(0, ...volumes.map(v => v.index ?? 0))));
+  const missing = Array.from({ length: top }, (_, i) => i + 1).filter(n => !known.has(n));
+  return { volumes, next, missing };
+}
+
 bookRoutes.get('/series', c => {
   const u = requireUser(c);
   const name = canonicalSeries(c.req.query('name'));
   if (!name) throw new HTTPException(400, { message: 'Reihe fehlt' });
   const books = seriesBooks(name, u.id);
-  // nächster Band: erster ungelesene nach dem höchsten gelesenen
-  const lastRead = Math.max(-1, ...books.map((b, i) => (b.status === 'read' ? i : -1)));
-  const next = books.slice(lastRead + 1).find(b => b.status !== 'read' && b.status !== 'dnf') ?? null;
-  return c.json({ name, books, next });
+  const { volumes, next, missing } = volumesOf(books);
+  return c.json({ name, books, next, missing, total: volumes.length, read: volumes.filter(b => b.status === 'read').length, owned: volumes.filter(b => b.owned).length });
 });
 
 /** Meine Reihen: alle Reihen, von denen ich etwas besitze oder gelesen/angefangen habe */
@@ -582,11 +611,10 @@ bookRoutes.get('/me/series', c => {
     ORDER BY b.series COLLATE NOCASE
   `).all({ u: u.id }) as { name: string }[]).map(r => r.name);
   return c.json(names.map(name => {
-    const books = seriesBooks(name, u.id);
-    const lastRead = Math.max(-1, ...books.map((b, i) => (b.status === 'read' ? i : -1)));
+    const { volumes: books, next, missing } = volumesOf(seriesBooks(name, u.id));
     return {
-      name, total: books.length, read: books.filter(b => b.status === 'read').length, owned: books.filter(b => b.owned).length,
-      next: books.slice(lastRead + 1).find(b => b.status !== 'read' && b.status !== 'dnf') ?? null,
+      name, missing, total: books.length, read: books.filter(b => b.status === 'read').length, owned: books.filter(b => b.owned).length,
+      next,
       covers: books.slice(0, 6).map(b => ({ id: b.id, title: b.title, coverUrl: b.coverUrl, status: b.status }))
     };
   }));

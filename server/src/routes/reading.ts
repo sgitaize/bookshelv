@@ -2,16 +2,17 @@
  * Lesestand pro Person und Buch (unabhängig vom Besitz), Startseite und Profile.
  */
 import { HTTPException } from 'hono/http-exception';
-import { db } from '../db.ts';
+import { db, REREADS } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { router, body, int, oneOf, idParam, notFound } from '../util.ts';
 import { bookBrief, getBook, shelf } from './books.ts';
 import { avatarUrl } from './social.ts';
 import { topOf } from './lists.ts';
-import { relationOf } from '../friends.ts';
+import { relationOf, isBlocked } from '../friends.ts';
 import { MOODS, PACES, parseMoods } from './reviews.ts';
 import { readCount } from './rereads.ts';
 import { goalOf } from './stats.ts';
+import { isDay, today } from '../day.ts';
 import { avoidedTags } from './contentnotes.ts';
 import { blockedByMe } from './moderation.ts';
 
@@ -33,8 +34,6 @@ export const readingJson = (r: ReadingRow | undefined) => ({
   favorite: !!r?.favorite
 });
 
-export const today = () => new Date().toISOString().slice(0, 10);
-const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 type Patch = { status?: Status; progress?: number | null; favorite?: boolean; startedAt?: string | null; finishedAt?: string | null };
 
@@ -47,6 +46,8 @@ export function setReading(userId: number, bookId: number, p: Patch) {
   let started = p.startedAt !== undefined ? p.startedAt : cur?.started_at ?? null;
   let finished = p.finishedAt !== undefined ? p.finishedAt : cur?.finished_at ?? null;
 
+  // „gelesen“ zurück auf „lese ich“: die 100 % gehören zur beendeten Lektüre
+  if (status === 'reading' && cur?.status === 'read' && p.progress === undefined) progress = null;
   // Fortschritt eingetragen, aber noch "ungelesen" → jetzt am Lesen
   if (p.progress && !p.status && status === 'unread') status = 'reading';
   if (pages && progress !== null && progress >= pages && !p.status && status === 'reading') status = 'read';
@@ -55,6 +56,8 @@ export function setReading(userId: number, bookId: number, p: Patch) {
   if (status === 'reading') { if (p.startedAt === undefined) started ??= today(); finished = p.finishedAt ?? null; }
   if (status === 'read') { if (p.finishedAt === undefined && cur?.status !== 'read') finished ??= today(); if (pages) progress = pages; }
   if (status === 'unread') { progress = null; started = null; finished = null; }
+  // passt der Beginn nicht zum Ende (z. B. aus einem Import), ist er unbekannt
+  if (started && finished && finished < started) started = null;
 
   db.prepare(`
     INSERT INTO user_books (user_id, book_id, status, progress, started_at, finished_at, favorite, updated_at)
@@ -62,6 +65,31 @@ export function setReading(userId: number, bookId: number, p: Patch) {
     ON CONFLICT (user_id, book_id) DO UPDATE SET status = excluded.status, progress = excluded.progress,
       started_at = excluded.started_at, finished_at = excluded.finished_at, favorite = excluded.favorite, updated_at = excluded.updated_at
   `).run(userId, bookId, status, progress, started, finished, p.favorite !== undefined ? (p.favorite ? 1 : 0) : cur?.favorite ?? 0);
+}
+
+/** Angegebene Daten gegen das prüfen, was schon gespeichert ist (oft wird nur eines der beiden geändert) */
+export function checkDates(userId: number, bookId: number, p: Patch) {
+  if ([p.startedAt, p.finishedAt].some(d => d && d > today())) throw new HTTPException(400, { message: 'Datum liegt in der Zukunft' });
+  const cur = db.prepare('SELECT * FROM user_books WHERE user_id = ? AND book_id = ?').get(userId, bookId) as ReadingRow | undefined;
+  const status = p.status ?? cur?.status;
+  if (status === 'unread' || (status === 'reading' && !p.finishedAt)) return;
+  // „gelesen am …“ ohne Beginn: Das selbst gesetzte „begonnen heute“ zählt dann nicht (setReading verwirft es)
+  if (p.status && p.startedAt === undefined) return;
+  const start = p.startedAt !== undefined ? p.startedAt : cur?.started_at, end = p.finishedAt !== undefined ? p.finishedAt : cur?.finished_at;
+  if ((p.startedAt || p.finishedAt) && start && end && end < start) throw new HTTPException(400, { message: 'Das Ende liegt vor dem Beginn' });
+}
+
+/**
+ * Seitenzahl eines Buchs ändert sich: Ohne Seitenzahl steht der Fortschritt in Prozent, mit Seitenzahl als Seite –
+ * gespeicherte Stände aller Personen mitziehen, sonst würden aus 40 % plötzlich Seite 40.
+ */
+export function rebaseProgress(bookId: number, from: number | null, to: number | null) {
+  if (from === to) return;
+  const expr = !from ? `MAX(1, ROUND(progress * :to / 100.0))` : !to ? 'MIN(100, MAX(1, ROUND(progress * 100.0 / :from)))' : 'MIN(progress, :to)';
+  const args = { b: bookId, ...(from && !to ? { from } : { to }) } as Record<string, number>;
+  db.prepare(`UPDATE user_books SET progress = CAST(${expr} AS INTEGER) WHERE book_id = :b AND progress > 0`).run(args);
+  db.prepare(`UPDATE rereads SET progress = CAST(${expr} AS INTEGER) WHERE book_id = :b AND progress > 0`).run(args);
+  if (to) db.prepare("UPDATE user_books SET progress = ? WHERE book_id = ? AND status = 'read'").run(to, bookId);
 }
 
 readingRoutes.put('/books/:id/reading', async c => {
@@ -72,18 +100,18 @@ readingRoutes.put('/books/:id/reading', async c => {
   const date = (v: unknown) => {
     if (v === undefined) return undefined;
     if (v === null || v === '') return null;
-    if (!isDate(v)) throw new HTTPException(400, { message: 'Datum im Format JJJJ-MM-TT' });
+    if (!isDay(v)) throw new HTTPException(400, { message: 'Datum im Format JJJJ-MM-TT' });
     return v as string;
   };
   const startedAt = date(b.startedAt), finishedAt = date(b.finishedAt);
-  if (startedAt && finishedAt && finishedAt < startedAt) throw new HTTPException(400, { message: 'Das Ende liegt vor dem Beginn' });
-  if ((startedAt && startedAt > today()) || (finishedAt && finishedAt > today())) throw new HTTPException(400, { message: 'Datum liegt in der Zukunft' });
-  setReading(u.id, id, {
+  const patch: Patch = {
     status: b.status === undefined ? undefined : oneOf(b.status, READ_STATUS, 'unread'),
     progress: b.progress === undefined ? undefined : int(b.progress, 0, 100000),
     favorite: typeof b.favorite === 'boolean' ? b.favorite : undefined,
     startedAt, finishedAt
-  });
+  };
+  checkDates(u.id, id, patch);
+  setReading(u.id, id, patch);
   const row = db.prepare('SELECT * FROM user_books WHERE user_id = ? AND book_id = ?').get(u.id, id) as ReadingRow;
   return c.json(readingJson(row));
 });
@@ -100,15 +128,29 @@ const readingList = (userId: number, where: string, order: string, limit = 20) =
     book: bookBrief(r), status: r.status, progress: r.progress, startedAt: r.startedAt, finishedAt: r.finishedAt
   }));
 
+/** Was die Person gerade liest – auch zum wiederholten Mal (dann mit rereadId, Fortschritt der laufenden Lektüre) */
+const readingNow = (userId: number, limit = 20) => (db.prepare(`
+  SELECT * FROM (
+    SELECT b.id AS bookId, b.title, b.subtitle, b.authors, b.year, b.pages, b.cover, 'reading' AS status, ub.progress,
+           ub.started_at AS startedAt, NULL AS rereadId, ub.updated_at AS ts
+    FROM user_books ub JOIN books b ON b.id = ub.book_id WHERE ub.user_id = :u AND ub.status = 'reading'
+    UNION ALL
+    SELECT b.id, b.title, b.subtitle, b.authors, b.year, b.pages, b.cover, 'reading', r.progress, r.started_at, r.id, r.created_at
+    FROM ${REREADS} r JOIN books b ON b.id = r.book_id WHERE r.user_id = :u AND r.finished_at IS NULL
+  ) ORDER BY ts DESC LIMIT ${limit}
+`).all({ u: userId }) as Array<Record<string, unknown>>).map(r => ({
+  book: bookBrief(r), status: r.status, progress: r.progress, startedAt: r.startedAt, finishedAt: null, rereadId: r.rereadId
+}));
+
 readingRoutes.get('/home', c => {
   const u = requireUser(c);
-  const year = String(new Date().getFullYear());
+  const year = today().slice(0, 4);
   const mine = shelf(u.id);
   // pro Buch nur einmal (gedruckt + E-Book desselben Titels zählen als ein Buch)
   const uniq = <T extends { book: { id: number } }>(list: T[]) => list.filter((it, i) => list.findIndex(x => x.book.id === it.book.id) === i);
   const toRead = uniq(mine.filter(it => it.readStatus === 'unread'));
   return c.json({
-    reading: readingList(u.id, "ub.status = 'reading'", 'ub.updated_at DESC'),
+    reading: readingNow(u.id),
     recentlyRead: readingList(u.id, "ub.status = 'read'", 'ub.finished_at DESC, ub.updated_at DESC', 12),
     toRead: toRead.slice(0, 12),
     toReadCount: toRead.length,
@@ -177,7 +219,8 @@ readingRoutes.get('/users', c => {
            (SELECT COUNT(DISTINCT book_id) FROM copies WHERE owner_id = u.id AND removed_at IS NULL) AS copies
     FROM users u WHERE u.disabled = 0 ORDER BY u.display_name COLLATE NOCASE
   `).all() as Array<{ id: number; displayName: string; username: string; shelfVisible: number; avatar: string | null; copies: number }>;
-  return c.json(rows.map(({ avatar, ...r }) => {
+  // Blockierte tauchen beim jeweils anderen nicht mehr auf (Aufheben: Einstellungen → Blockiert)
+  return c.json(rows.filter(r => !isBlocked(u.id, r.id)).map(({ avatar, ...r }) => {
     const relation = relationOf(u.id, r.id);
     const sees = relation === 'self' || (relation === 'friend' && !!r.shelfVisible);
     return { ...r, avatarUrl: avatarUrl(avatar), relation, shelfVisible: sees, copies: sees ? r.copies : null };
@@ -187,7 +230,7 @@ readingRoutes.get('/users', c => {
 function visibleUser(viewerId: number, id: number) {
   const owner = db.prepare('SELECT id, username, display_name AS displayName, shelf_visible AS shelfVisible, created_at AS createdAt, avatar FROM users WHERE id = ? AND disabled = 0').get(id) as
     { id: number; username: string; displayName: string; shelfVisible: number; createdAt: string; avatar: string | null } | undefined;
-  if (!owner) throw notFound('Konto');
+  if (!owner || (isBlocked(viewerId, id) && !blockedByMe(viewerId, id))) throw notFound('Konto');
   const relation = relationOf(viewerId, owner.id);
   return { ...owner, relation, visible: owner.id === viewerId || (!!owner.shelfVisible && relation === 'friend') };
 }
@@ -202,23 +245,23 @@ readingRoutes.get('/users/:id/shelf', c => {
 readingRoutes.get('/users/:id/profile', c => {
   const u = requireUser(c);
   const p = visibleUser(u.id, idParam(c));
-  const year = String(new Date().getFullYear());
+  const year = today().slice(0, 4);
   const n = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
   return c.json({
     id: p.id, username: p.username, displayName: p.displayName, createdAt: p.createdAt, shelfVisible: p.visible, avatarUrl: avatarUrl(p.avatar),
     relation: p.relation, friend: p.relation === 'friend',
     blocked: blockedByMe(u.id, p.id),
-    // Nicht-Freund*innen sehen nur die Profilkarte
-    counts: !p.visible && p.relation !== 'friend' ? null : {
+    // Nicht-Freund*innen und alle bei verborgenem Regal sehen nur die Profilkarte
+    counts: !p.visible ? null : {
       books: n('SELECT COUNT(DISTINCT book_id) AS n FROM copies WHERE owner_id = ? AND removed_at IS NULL', p.id),
       read: n("SELECT COUNT(*) AS n FROM user_books WHERE user_id = ? AND status = 'read'", p.id),
       readThisYear: readCount(p.id, year),
       reviews: n("SELECT COUNT(*) AS n FROM reviews WHERE user_id = ? AND (user_id = ? OR visibility != 'private')", p.id, u.id)
     },
-    averageRating: !p.visible && p.relation !== 'friend' ? null : (db.prepare("SELECT ROUND(AVG(rating), 2) AS a FROM reviews WHERE user_id = ? AND rating IS NOT NULL AND (user_id = ? OR visibility != 'private')").get(p.id, u.id) as { a: number | null }).a,
+    averageRating: !p.visible ? null : (db.prepare("SELECT ROUND(AVG(rating), 2) AS a FROM reviews WHERE user_id = ? AND rating IS NOT NULL AND (user_id = ? OR visibility != 'private')").get(p.id, u.id) as { a: number | null }).a,
     top: p.visible ? topOf(p.id) : [],
     favorites: p.visible ? readingList(p.id, 'ub.favorite = 1', 'ub.updated_at DESC', 300).map(r => r.book) : [],
     wishlistCount: p.visible ? n('SELECT COUNT(*) AS n FROM wishlist WHERE user_id = ?', p.id) : 0,
-    reading: p.visible ? readingList(p.id, "ub.status = 'reading'", 'ub.updated_at DESC', 10).map(r => r.book) : []
+    reading: p.visible ? readingNow(p.id, 10).map(r => r.book) : []
   });
 });

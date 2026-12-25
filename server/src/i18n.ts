@@ -26,6 +26,7 @@ const EN: Record<string, string> = {
   'Dieser Import wurde schon rückgängig gemacht': 'This import has already been undone',
   'Das Ende liegt vor dem Beginn': 'The end date is before the start date',
   'Datum liegt in der Zukunft': 'The date is in the future',
+  'Dieses Exemplar ist nicht mehr in deinem Regal': 'This copy is no longer on your shelf',
   'Name fehlt': 'Name is missing',
   'Höchstens 200 Listen': 'At most 200 lists',
   'Liste ist voll (max. 500 Bücher)': 'List is full (max. 500 books)',

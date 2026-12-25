@@ -7,20 +7,23 @@ import { db } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { router, oneOf } from '../util.ts';
 import { appExport } from '../appsync.ts';
+import { rereadsOf } from './rereads.ts';
+import { parseMoods } from './reviews.ts';
 
 export const exportRoutes = router();
 
 type Row = {
   id: number; isbn13: string | null; title: string; authors: string; publisher: string | null; year: number | null; pages: number | null;
   status: string | null; started_at: string | null; finished_at: string | null; rating: number | null; text: string | null; spoiler: number | null;
+  favorite: number | null; moods: string | null; pace: string | null; rereads: { startedAt: string | null; finishedAt: string | null }[];
   owned_print: number; owned_ebook: number; owned_audio: number; binding: string | null; added_at: string | null; wish: number; lists: string | null;
 };
 
 /** Alle Bücher, mit denen ich etwas zu tun habe: Exemplar, Lesestand, Review, Wunschliste oder Leseliste */
 function rowsOf(userId: number): Row[] {
-  return db.prepare(`
+  return (db.prepare(`
     SELECT b.id, b.isbn13, b.title, b.authors, b.publisher, b.year, b.pages,
-      ub.status, ub.started_at, ub.finished_at, r.rating, r.text, r.spoiler,
+      ub.status, ub.favorite, ub.started_at, ub.finished_at, r.rating, r.text, r.spoiler, r.moods, r.pace,
       (SELECT COUNT(*) FROM copies WHERE book_id = b.id AND owner_id = :u AND removed_at IS NULL AND format = 'print') AS owned_print,
       (SELECT COUNT(*) FROM copies WHERE book_id = b.id AND owner_id = :u AND removed_at IS NULL AND format = 'ebook') AS owned_ebook,
       (SELECT COUNT(*) FROM copies WHERE book_id = b.id AND owner_id = :u AND removed_at IS NULL AND format = 'audio') AS owned_audio,
@@ -37,7 +40,7 @@ function rowsOf(userId: number): Row[] {
        OR EXISTS (SELECT 1 FROM wishlist WHERE book_id = b.id AND user_id = :u)
        OR EXISTS (SELECT 1 FROM list_items li JOIN lists l ON l.id = li.list_id WHERE li.book_id = b.id AND l.user_id = :u)
     ORDER BY b.title COLLATE NOCASE
-  `).all({ u: userId }) as Row[];
+  `).all({ u: userId }) as unknown as Row[]).map(r => ({ ...r, rereads: r.status && r.status !== 'unread' ? rereadsOf(userId, r.id).filter(x => x.finishedAt) : [] }));
 }
 
 const cell = (v: unknown) => {
@@ -48,6 +51,11 @@ const csv = (header: string[], rows: unknown[][]) => [header, ...rows].map(r => 
 const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'list';
 const ymd = (v: string | null, sep: string) => (v ? v.slice(0, 10).replace(/-/g, sep) : '');
 const authorsOf = (r: Row) => JSON.parse(r.authors) as string[];
+/** alle beendeten Lektüren, älteste zuerst */
+const periodsOf = (r: Row) => [...(r.finished_at ? [{ startedAt: r.started_at, finishedAt: r.finished_at }] : []), ...r.rereads].sort((a, b) => a.finishedAt!.localeCompare(b.finishedAt!));
+const timesRead = (r: Row) => (r.status === 'read' ? 1 : 0) + r.rereads.length;
+const lastRead = (r: Row) => periodsOf(r).at(-1)?.finishedAt ?? null;
+const spans = (r: Row, sep: string, dash: string) => periodsOf(r).map(p => `${p.startedAt ? ymd(p.startedAt, sep) + dash : ''}${ymd(p.finishedAt, sep)}`);
 const listsOf = (r: Row) => (r.lists ? (JSON.parse(r.lists) as string[]) : []);
 
 function goodreads(rows: Row[]) {
@@ -63,8 +71,8 @@ function goodreads(rows: Row[]) {
     const binding = r.owned_print ? (r.binding === 'hardcover' ? 'Hardcover' : r.binding === 'paperback' ? 'Paperback' : '') : r.owned_ebook ? 'Kindle Edition' : r.owned_audio ? 'Audiobook' : '';
     return [r.id, r.title, first ?? '', lf, more.join(', '), isbn10 ? `="${isbn10}"` : '', r.isbn13 ? `="${r.isbn13}"` : '',
       r.rating ? Math.round(r.rating) : 0, '', r.publisher ?? '', binding, r.pages ?? '', r.year ?? '', r.year ?? '',
-      ymd(r.finished_at, '/'), ymd(r.added_at, '/'), listsOf(r).map(slug).join(', '), '', shelf,
-      r.text ?? '', r.spoiler ? 'true' : '', '', r.status === 'read' ? 1 : 0, r.owned_print + r.owned_ebook + r.owned_audio];
+      ymd(lastRead(r), '/'), ymd(r.added_at, '/'), listsOf(r).map(slug).join(', '), '', shelf,
+      r.text ?? '', r.spoiler ? 'true' : '', '', timesRead(r), r.owned_print + r.owned_ebook + r.owned_audio];
   }));
 }
 
@@ -75,20 +83,23 @@ function storygraph(rows: Row[]) {
   return csv(header, rows.map(r => {
     const status = r.status === 'read' ? 'read' : r.status === 'reading' ? 'currently-reading' : r.status === 'dnf' ? 'did-not-finish' : 'to-read';
     const format = r.owned_print ? (r.binding ?? 'paperback') : r.owned_ebook ? 'digital' : r.owned_audio ? 'audio' : '';
-    const dates = r.started_at && r.finished_at ? `${ymd(r.started_at, '/')}-${ymd(r.finished_at, '/')}` : '';
-    return [r.title, authorsOf(r).join(', '), '', r.isbn13 ?? '', format, status, ymd(r.added_at, '/'), ymd(r.finished_at, '/'), dates,
-      r.status === 'read' ? 1 : 0, '', '', '', '', '', '', '', r.rating ?? '', r.text ?? '', '', '', listsOf(r).join(', '), r.owned_print || r.owned_ebook || r.owned_audio ? 'Yes' : 'No'];
+    return [r.title, authorsOf(r).join(', '), '', r.isbn13 ?? '', format, status, ymd(r.added_at, '/'), ymd(lastRead(r), '/'), spans(r, '/', '-').join(', '),
+      timesRead(r), parseMoods(r.moods ?? undefined).join(', '), r.pace ?? '', '', '', '', '', '', r.rating ?? '', r.text ?? '', '', '', listsOf(r).join(', '), r.owned_print || r.owned_ebook || r.owned_audio ? 'Yes' : 'No'];
   }));
 }
+
+/** Namen mit „; “ trennen – „Herbert, Frank“ enthält selbst ein Komma */
+const names = (a: string[]) => a.join('; ') + (a.length === 1 && a[0].includes(',') ? ';' : '');
 
 /** Schlichte, gut lesbare Tabelle (auch für Excel/Numbers und Apps mit Spaltenzuordnung) */
 function simple(rows: Row[]) {
   const header = ['title', 'authors', 'isbn13', 'publisher', 'year', 'pages', 'status', 'started', 'finished', 'rating', 'review',
-    'owned', 'format', 'binding', 'added', 'wishlist', 'lists'];
-  return csv(header, rows.map(r => [r.title, authorsOf(r).join(', '), r.isbn13 ?? '', r.publisher ?? '', r.year ?? '', r.pages ?? '',
+    'owned', 'format', 'binding', 'added', 'wishlist', 'lists', 'rereads', 'moods', 'pace', 'favorite'];
+  return csv(header, rows.map(r => [r.title, names(authorsOf(r)), r.isbn13 ?? '', r.publisher ?? '', r.year ?? '', r.pages ?? '',
     r.status ?? (r.wish ? 'want' : 'unread'), r.started_at ?? '', r.finished_at ?? '', r.rating ?? '', r.text ?? '',
     r.owned_print || r.owned_ebook || r.owned_audio ? 'yes' : 'no', [r.owned_print && 'print', r.owned_ebook && 'ebook', r.owned_audio && 'audio'].filter(Boolean).join('+'),
-    r.binding ?? '', ymd(r.added_at, '-'), r.wish ? 'yes' : 'no', listsOf(r).join('; ')]));
+    r.binding ?? '', ymd(r.added_at, '-'), r.wish ? 'yes' : 'no', listsOf(r).join('; '),
+    r.rereads.map(p => `${p.startedAt ?? ''}..${p.finishedAt}`).join('; '), parseMoods(r.moods ?? undefined).join('; '), r.pace ?? '', r.favorite ? 'yes' : 'no']));
 }
 
 function isbn13to10(isbn13: string) {

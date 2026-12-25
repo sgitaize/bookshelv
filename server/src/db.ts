@@ -525,6 +525,16 @@ const migrations: string[] = [
     last_ok TEXT,
     PRIMARY KEY (user_id, kind)
   );
+  `,
+  // 26: Fortschritt beim erneuten Lesen, Leserunden als Einladung (Bestand gilt als angenommen); Aufräumen:
+  // Anfragen auf längst entfernte Exemplare schließen, „Hardcover, Softcover“ (Warengruppe der DNB) ist kein Genre
+  `
+  ALTER TABLE rereads ADD COLUMN progress INTEGER;
+  ALTER TABLE buddy_members ADD COLUMN accepted INTEGER NOT NULL DEFAULT 1;
+  UPDATE loan_requests SET status = 'declined', decided_at = datetime('now')
+    WHERE status = 'pending' AND copy_id IN (SELECT id FROM copies WHERE removed_at IS NOT NULL);
+  UPDATE books SET subjects = (SELECT json_group_array(value) FROM json_each(books.subjects) WHERE value != 'Hardcover, Softcover')
+    WHERE subjects LIKE '%Hardcover, Softcover%';
   `
 ];
 
@@ -579,3 +589,10 @@ export function tx<T>(fn: () => T): T {
     throw e;
   }
 }
+
+/** Kleinschreibung auch für Umlaute und Akzente – SQLite kennt bei lower() nur ASCII („Über“ bliebe sonst unauffindbar) */
+const UPPER = 'ÄÖÜÀÁÂÇÈÉÊÍÎÑÓÔØÅÆŠŽ';
+export const lowerSql = (col: string) => [...UPPER].reduce((sql, ch) => `replace(${sql}, '${ch}', '${ch.toLowerCase()}')`, `lower(${col})`);
+
+/** Weitere Lektüren, die gelten: Steht das Buch wieder auf „ungelesen“, zählen sie nirgends mit (bleiben aber gespeichert) */
+export const REREADS = `(SELECT x.* FROM rereads x JOIN user_books xu ON xu.user_id = x.user_id AND xu.book_id = x.book_id WHERE xu.status != 'unread')`;

@@ -56,10 +56,13 @@ export function startSession(c: Context, userId: number) {
   const token = randomToken(32);
   const expires = new Date(Date.now() + config.sessionDays * 86400_000);
   db.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)').run(sha256(token), userId, expires.toISOString());
+  sendCookie(c, token, expires);
+}
+
+const sendCookie = (c: Context, token: string, expires: Date) =>
   setCookie(c, COOKIE, token, {
     httpOnly: true, secure: config.secureCookies, sameSite: 'Lax', path: '/', expires
   });
-}
 
 export function endSession(c: Context) {
   const token = getCookie(c, COOKIE);
@@ -77,10 +80,20 @@ export const loadUser: MiddlewareHandler = async (c, next) => {
       user = localUser();
   } else if (token) {
     user = (db.prepare(`
-      SELECT u.id, u.username, u.display_name, u.is_admin, u.shelf_visible, u.avatar, u.prefs, u.created_at
+      SELECT u.id, u.username, u.display_name, u.is_admin, u.shelf_visible, u.avatar, u.prefs, u.created_at, s.expires_at
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ? AND s.expires_at > ? AND u.disabled = 0
-    `).get(sha256(token), new Date().toISOString()) as User | undefined) ?? null;
+    `).get(sha256(token), new Date().toISOString()) as (User & { expires_at?: string }) | undefined) ?? null;
+    // Wer die App nutzt, bleibt angemeldet: läuft die Sitzung in weniger als der halben Zeit ab, verlängern
+    if (user) {
+      const { expires_at } = user as { expires_at?: string };
+      delete (user as { expires_at?: string }).expires_at;
+      if (Date.parse(expires_at!) - Date.now() < config.sessionDays * 43200_000) {
+        const expires = new Date(Date.now() + config.sessionDays * 86400_000);
+        db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(expires.toISOString(), sha256(token));
+        sendCookie(c, token, expires);
+      }
+    }
   }
   c.set('user', user);
   await next();

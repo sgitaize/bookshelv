@@ -154,6 +154,20 @@ authRoutes.get('/me/export', c => {
     lists: db.prepare('SELECT * FROM lists WHERE user_id = ?').all(u.id).map(l => ({
       ...l, items: db.prepare('SELECT li.*, b.isbn13, b.title FROM list_items li JOIN books b ON b.id = li.book_id WHERE li.list_id = ? ORDER BY li.position').all(l.id as number)
     })),
+    languages: db.prepare('SELECT l.language, b.isbn13, b.title FROM user_book_lang l JOIN books b ON b.id = l.book_id WHERE l.user_id = ?').all(u.id),
+    friends: db.prepare('SELECT o.username, o.display_name, f.created_at FROM friends f JOIN users o ON o.id = f.friend_id WHERE f.user_id = ?').all(u.id),
+    friendRequests: db.prepare(`SELECT CASE WHEN r.from_id = :u THEN 'sent' ELSE 'received' END AS direction, o.username, o.display_name, r.created_at
+      FROM friend_requests r JOIN users o ON o.id = CASE WHEN r.from_id = :u THEN r.to_id ELSE r.from_id END WHERE r.from_id = :u OR r.to_id = :u`).all({ u: u.id }),
+    remoteFriends: db.prepare('SELECT a.username, a.display_name, i.url, f.status, f.created_at FROM remote_friends f JOIN remote_actors a ON a.id = f.actor_id JOIN instances i ON i.id = a.instance_id WHERE f.user_id = ?').all(u.id),
+    loanRequests: db.prepare('SELECT r.id, r.message, r.status, r.created_at, r.decided_at, b.title FROM loan_requests r JOIN copies c ON c.id = r.copy_id JOIN books b ON b.id = c.book_id WHERE r.requester_id = ?').all(u.id),
+    remoteLoans: db.prepare('SELECT l.title, l.authors, l.isbn13, l.lent_at, l.due_at, l.returned_at, l.note, a.display_name AS lender FROM remote_loans l JOIN remote_actors a ON a.id = l.lender_actor_id WHERE l.borrower_id = ?').all(u.id),
+    sharedLists: db.prepare('SELECT l.name, m.added_at FROM list_members m JOIN lists l ON l.id = m.list_id WHERE m.user_id = ?').all(u.id),
+    groupReads: db.prepare('SELECT r.id, r.note, r.ends_at, r.created_at, r.owner_id = m.user_id AS mine, m.joined_at, m.accepted, b.title FROM buddy_members m JOIN buddy_reads r ON r.id = m.read_id JOIN books b ON b.id = r.book_id WHERE m.user_id = ?').all(u.id),
+    groupReadPosts: db.prepare('SELECT read_id, position, page, text, created_at FROM buddy_posts WHERE user_id = ?').all(u.id),
+    followedAuthors: db.prepare('SELECT author, created_at FROM author_follows WHERE user_id = ?').all(u.id),
+    imports: db.prepare('SELECT source, filename, total, status, created_at, finished_at, undone_at FROM imports WHERE user_id = ?').all(u.id),
+    notifications: db.prepare('SELECT n.type, n.actor_label, n.created_at, n.read_at, b.title FROM notifications n LEFT JOIN books b ON b.id = n.book_id WHERE n.user_id = ?').all(u.id),
+    sessions: db.prepare('SELECT created_at, expires_at FROM sessions WHERE user_id = ?').all(u.id),
     invites: db.prepare('SELECT token, note, created_at, expires_at, used_at FROM invites WHERE created_by = ?').all(u.id)
   };
   c.header('Content-Disposition', `attachment; filename="bookshelv-${u.username}.json"`);
@@ -167,7 +181,7 @@ authRoutes.delete('/me', async c => {
   const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(u.id) as { pw_hash: string };
   if (typeof b.password !== 'string' || !await verifyPassword(b.password, row.pw_hash))
     throw new HTTPException(403, { message: 'Passwort falsch' });
-  if (u.is_admin && (db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1').get() as { n: number }).n === 1)
+  if (u.is_admin && (db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 AND disabled = 0').get() as { n: number }).n <= 1)
     throw new HTTPException(409, { message: 'Du bist der einzige Admin – ernenne zuerst einen anderen Admin' });
   endSession(c);
   anonymizeBorrower(u.id);

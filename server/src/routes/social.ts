@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
-import { db } from '../db.ts';
+import { db, REREADS } from '../db.ts';
 import { friendSql } from '../friends.ts';
 import { loanReminders } from '../notify.ts';
 import { config } from '../config.ts';
@@ -140,42 +140,48 @@ socialRoutes.post('/notifications/read', async c => {
  * Aktivitätsfeed: ins Regal gestellt, angefangen, fertig, abgebrochen, bewertet, zu einer Leseliste hinzugefügt.
  * scope=friends (Standard: alle außer mir), me (nur meine) oder all; ?user= für ein Profil, ?book= als Buch-Historie.
  * Andere erscheinen nur, wenn befreundet und das Regal sichtbar ist; private Reviews/Listen nur bei sich selbst.
- * Blättern über ?before=<ts>.
+ * Blättern über ?before=<next der vorigen Seite> (Zeit|Schlüssel – viele Einträge können denselben Zeitpunkt haben, z. B. nach einem Import).
  */
 socialRoutes.get('/feed', c => {
   const u = requireUser(c);
   const q = c.req.query();
-  const before = q.before ?? '9999';
+  const [before, beforeKey = ''] = (q.before ?? '9999').split('|');
   const limit = int(q.limit, 1, 100) ?? 30;
   const scope = oneOf(q.scope, ['friends', 'me', 'all'] as const, 'friends');
   const userId = int(q.user, 1, Number.MAX_SAFE_INTEGER);
   const bookId = int(q.book, 1, Number.MAX_SAFE_INTEGER);
-  const where = ['e.ts < :before', `(e.user_id = :me OR (u.shelf_visible = 1 AND e.pub = 1 AND ${friendSql(u.id, 'e.user_id')}))`];
-  const params: Record<string, string | number> = { me: u.id, before, limit };
+  const where = ['(e.ts < :before OR (e.ts = :before AND e.key < :key))', `(e.user_id = :me OR (u.shelf_visible = 1 AND e.pub = 1 AND ${friendSql(u.id, 'e.user_id')}))`];
+  const params: Record<string, string | number> = { me: u.id, before, key: beforeKey, limit };
   if (userId) { where.push('e.user_id = :user'); params.user = userId; }
   else if (!bookId && scope === 'friends') where.push('e.user_id != :me');
   else if (!bookId && scope === 'me') where.push('e.user_id = :me');
   if (bookId) { where.push('e.book_id = :book'); params.book = bookId; }
   const rows = db.prepare(`
-    SELECT e.* FROM (
-      SELECT 'added' AS type, c.created_at AS ts, c.owner_id AS user_id, c.book_id, NULL AS rating, NULL AS text, NULL AS spoiler, NULL AS refId, c.format AS extra, 1 AS pub
+    SELECT e.* FROM (SELECT *, type || ':' || user_id || ':' || book_id || ':' || COALESCE(row, '') AS key FROM (
+      SELECT 'added' AS type, c.created_at AS ts, c.owner_id AS user_id, c.book_id, NULL AS rating, NULL AS text, NULL AS spoiler, NULL AS refId, c.format AS extra, 1 AS pub, c.id AS row
         FROM copies c WHERE c.quiet = 0
       UNION ALL
-      SELECT 'started', ub.started_at || ' ' || time(ub.updated_at), ub.user_id, ub.book_id, NULL, NULL, NULL, NULL, NULL, 1
+      SELECT 'started', ub.started_at || ' ' || time(ub.updated_at), ub.user_id, ub.book_id, NULL, NULL, NULL, NULL, NULL, 1, NULL
         FROM user_books ub WHERE ub.started_at IS NOT NULL AND ub.status != 'unread'
       UNION ALL
-      SELECT CASE ub.status WHEN 'dnf' THEN 'dnf' ELSE 'finished' END, ub.finished_at || ' ' || time(ub.updated_at), ub.user_id, ub.book_id, NULL, NULL, NULL, NULL, NULL, 1
+      SELECT CASE ub.status WHEN 'dnf' THEN 'dnf' ELSE 'finished' END, ub.finished_at || ' ' || time(ub.updated_at), ub.user_id, ub.book_id, NULL, NULL, NULL, NULL, NULL, 1, NULL
         FROM user_books ub WHERE ub.finished_at IS NOT NULL AND ub.status IN ('read', 'dnf')
       UNION ALL
-      SELECT 'reviewed', r.updated_at, r.user_id, r.book_id, r.rating, r.text, r.spoiler, r.id, NULL, r.visibility != 'private'
+      SELECT 'started', rr.started_at || ' ' || time(rr.created_at), rr.user_id, rr.book_id, NULL, NULL, NULL, NULL, 'again', 1, rr.id
+        FROM ${REREADS} rr WHERE rr.started_at IS NOT NULL
+      UNION ALL
+      SELECT 'finished', rr.finished_at || ' ' || time(rr.created_at), rr.user_id, rr.book_id, NULL, NULL, NULL, NULL, 'again', 1, rr.id
+        FROM ${REREADS} rr WHERE rr.finished_at IS NOT NULL
+      UNION ALL
+      SELECT 'reviewed', r.updated_at, r.user_id, r.book_id, r.rating, r.text, r.spoiler, r.id, NULL, r.visibility != 'private', r.id
         FROM reviews r WHERE r.quiet = 0
       UNION ALL
-      SELECT 'listed', li.added_at, COALESCE(li.added_by, l.user_id), li.book_id, NULL, NULL, NULL, l.id, l.name, l.visibility = 'instance'
+      SELECT 'listed', li.added_at, COALESCE(li.added_by, l.user_id), li.book_id, NULL, NULL, NULL, l.id, l.name, l.visibility = 'instance', l.id
         FROM list_items li JOIN lists l ON l.id = li.list_id WHERE li.quiet = 0
-    ) e
+    )) e
     JOIN users u ON u.id = e.user_id AND u.disabled = 0
     WHERE ${where.join(' AND ')}
-    ORDER BY e.ts DESC LIMIT :limit
+    ORDER BY e.ts DESC, e.key DESC LIMIT :limit
   `).all(params) as Array<Record<string, unknown>>;
   const users = new Map<number, { displayName: string; avatar: string | null }>();
   const userOf = (id: number) => {
@@ -189,11 +195,12 @@ socialRoutes.get('/feed', c => {
     return {
       type: r.type, ts: r.ts, rating: r.rating, reviewId: r.type === 'reviewed' ? r.refId : null,
       list: r.type === 'listed' ? { id: r.refId, name: r.extra } : null,
+      again: (r.type === 'started' || r.type === 'finished') && r.extra === 'again',
       format: r.type === 'added' ? r.extra : null,
       text: r.spoiler ? null : text && text.length > 280 ? text.slice(0, 280) + '…' : text, spoiler: !!r.spoiler,
       user: { id: r.user_id, displayName: usr.displayName, avatarUrl: avatarUrl(usr.avatar) },
       book: bookBrief(b)
     };
   });
-  return c.json({ items, next: rows.length === limit ? (rows.at(-1)!.ts as string) : null });
+  return c.json({ items, next: rows.length === limit ? `${rows.at(-1)!.ts}|${rows.at(-1)!.key}` : null });
 });

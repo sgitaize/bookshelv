@@ -125,24 +125,45 @@ let delivering = false;
 // Wartezeiten nach Fehlversuchen: 1 min, 5 min, 30 min, 2 h, 6 h, dann alle 12 h – nach 3 Tagen aufgeben
 const BACKOFF_MIN = [1, 5, 30, 120, 360, 720];
 
+/** Worum es in einer Nachricht geht – Nachrichten zum selben Gegenstand müssen in der richtigen Reihenfolge ankommen */
+function subjectOf(body: string): string {
+  try {
+    const m = JSON.parse(body) as Record<string, any>;
+    if (m.type === 'Review' || m.type === 'ReviewDelete') return `review ${m.review?.id ?? m.id}`;
+    if (m.type === 'LoanOffer' || m.type === 'LoanDelete') return `loan ${m.loan?.id ?? m.id}`;
+    if (m.type === 'LoanReturn') return m.loanOf === 'sender' ? `loan ${m.id}` : `borrowed ${m.id}`;
+    if (/^Friend/.test(m.type)) return `friend ${m.from?.id} ${m.to?.username}`;
+  } catch { /* unten */ }
+  return '';
+}
+
 export async function deliver() {
   if (delivering || !selfUrl()) return;
   delivering = true;
   try {
-    const due = db.prepare(`
-      SELECT o.id, o.body, o.attempts, o.created_at, i.url FROM outbox o JOIN instances i ON i.id = o.instance_id
-      WHERE i.status = 'linked' AND o.next_at <= datetime('now') ORDER BY o.id LIMIT 50
-    `).all() as { id: number; body: string; attempts: number; created_at: string; url: string }[];
-    for (const m of due) {
+    const queue = db.prepare(`
+      SELECT o.id, o.instance_id, o.body, o.attempts, o.created_at, i.url, o.next_at <= datetime('now') AS due
+      FROM outbox o JOIN instances i ON i.id = o.instance_id WHERE i.status = 'linked' ORDER BY o.id LIMIT 2000
+    `).all() as { id: number; instance_id: number; body: string; attempts: number; created_at: string; url: string; due: number }[];
+    // was noch auf einen neuen Versuch wartet, hält spätere Nachrichten zum selben Gegenstand zurück:
+    // sonst käme die Löschung vor der Bewertung an und die gelöschte Bewertung stünde dort wieder
+    const waiting = new Set<string>(), down = new Set<number>();
+    let sent = 0;
+    for (const m of queue) {
+      if (sent >= 50) break;
+      const subject = subjectOf(m.body), key = `${m.instance_id} ${subject}`;
+      if (!m.due || down.has(m.instance_id) || (subject && waiting.has(key))) { waiting.add(key); continue; }
+      sent++;
       let ok = false;
       try {
         const res = await fetch(`${m.url}/api/fed/inbox`, { method: 'POST', headers: signedHeaders(m.body), body: m.body, signal: AbortSignal.timeout(10_000), redirect: 'error' });
         // 4xx (außer 429) = dauerhaft abgelehnt → nicht endlos wiederholen
         ok = res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429);
-      } catch { /* Netzwerkfehler → später erneut */ }
+      } catch { down.add(m.instance_id); /* nicht erreichbar → in diesem Durchgang nichts weiter dorthin */ }
       const age = Date.now() - Date.parse(m.created_at.replace(' ', 'T') + 'Z');
       if (ok || age > 3 * 86400_000) db.prepare('DELETE FROM outbox WHERE id = ?').run(m.id);
       else {
+        waiting.add(key);
         const wait = BACKOFF_MIN[Math.min(m.attempts, BACKOFF_MIN.length - 1)];
         db.prepare(`UPDATE outbox SET attempts = attempts + 1, next_at = datetime('now', ?) WHERE id = ?`).run(`+${wait} minutes`, m.id);
       }

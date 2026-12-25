@@ -8,7 +8,7 @@ import { config } from '../config.ts';
 import { requireAdmin, requireUser } from '../auth.ts';
 import { router, body, str, idParam, notFound } from '../util.ts';
 import { normalizeIsbn } from '../catalog.ts';
-import { notifyRemote } from '../notify.ts';
+import { notifyRemote, resetReminders } from '../notify.ts';
 import { importIsbn } from './books.ts';
 import { remoteStatus, setRemote, dropRemote } from '../friends.ts';
 import {
@@ -103,12 +103,13 @@ federationRoutes.post('/fed/inbox', async c => {
       const actor = upsertActor(inst.id, msg.lender);
       const l = msg.loan ?? {};
       const isbn = msg.book?.isbn13 ? normalizeIsbn(String(msg.book.isbn13)) : null;
-      const existing = db.prepare('SELECT id FROM remote_loans WHERE instance_id = ? AND remote_id = ?').get(inst.id, l.id);
+      const existing = db.prepare('SELECT id, due_at FROM remote_loans WHERE instance_id = ? AND remote_id = ?').get(inst.id, l.id) as { id: number; due_at: string | null } | undefined;
       db.prepare(`
         INSERT INTO remote_loans (instance_id, remote_id, lender_actor_id, borrower_id, isbn13, title, authors, lent_at, due_at, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (instance_id, remote_id) DO UPDATE SET due_at = excluded.due_at, note = excluded.note
       `).run(inst.id, l.id, actor, borrower.id, isbn, str(msg.book?.title, 300) ?? '?', JSON.stringify(Array.isArray(msg.book?.authors) ? msg.book.authors.slice(0, 10) : []),
         String(l.lentAt ?? '').slice(0, 10), l.dueAt ? String(l.dueAt).slice(0, 10) : null, str(l.note, 500));
+      if (existing && existing.due_at !== (l.dueAt ? String(l.dueAt).slice(0, 10) : null)) resetReminders(-existing.id);
       if (!existing) {
         const local = isbn ? db.prepare('SELECT id FROM books WHERE isbn13 = ?').get(isbn) as { id: number } | undefined : undefined;
         // Buch im Hintergrund in den eigenen Katalog holen, damit Cover und Buchseite da sind

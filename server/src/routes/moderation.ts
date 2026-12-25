@@ -76,7 +76,9 @@ moderationRoutes.post('/users/:id/block', c => {
     // gemeinsame Listen und offene Leihanfragen zwischen beiden enden (laufende Verleihe bleiben – das Buch ist ja noch unterwegs)
     const leave = db.prepare('DELETE FROM list_members WHERE user_id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)');
     const cancel = db.prepare("UPDATE loan_requests SET status = 'cancelled', decided_at = datetime('now') WHERE status = 'pending' AND requester_id = ? AND copy_id IN (SELECT id FROM copies WHERE owner_id = ?)");
-    for (const [a, b] of [[u.id, id], [id, u.id]]) { leave.run(a, b); cancel.run(a, b); }
+    // eigene Leserunden ebenso; in Runden Dritter bleiben beide, sehen einander dort aber nicht mehr (reads.ts)
+    const quit = db.prepare('DELETE FROM buddy_members WHERE user_id = ? AND read_id IN (SELECT id FROM buddy_reads WHERE owner_id = ?)');
+    for (const [a, b] of [[u.id, id], [id, u.id]]) { leave.run(a, b); cancel.run(a, b); quit.run(a, b); }
   });
   return c.json({ blocked: true });
 });

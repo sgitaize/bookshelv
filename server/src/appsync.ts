@@ -19,6 +19,8 @@ import { imageType } from './routes/social.ts';
 import { canonicalSeries, type BookRow } from './routes/books.ts';
 import { MOODS, PACES } from './routes/reviews.ts';
 import { rereadsOf } from './routes/rereads.ts';
+import { rebaseProgress } from './routes/reading.ts';
+import { isDay } from './day.ts';
 import { NOTE_TAGS } from './routes/contentnotes.ts';
 
 type ListRef = { name: string; createdAt?: string | null; addedAt?: string | null; description?: string | null; position?: number; note?: string | null };
@@ -105,7 +107,6 @@ export function appExport(userId: number) {
 }
 
 const isStamp = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$/.test(v);
-const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
 function storeId(name: string | null, userId: number): number | null {
@@ -131,6 +132,7 @@ export function applyAppExtras(userId: number, book: BookRow, x: AppExtras, imp:
   if (Object.keys(fill).length) {
     journal.before(imp, 'books', { id: book.id });
     db.prepare(`UPDATE books SET ${Object.keys(fill).map(k => `${k} = :${k}`).join(', ')} WHERE id = :id`).run({ ...fill, id: book.id } as Record<string, string | number | null>);
+    if (fill.pages) rebaseProgress(book.id, cur.pages, fill.pages as number);
     done.push('book');
   }
   if (!cur.cover && typeof x.cover === 'string') {
@@ -232,6 +234,8 @@ export function applyAppExtras(userId: number, book: BookRow, x: AppExtras, imp:
   for (const r of Array.isArray(x.rereads) ? x.rereads.slice(0, 100) : []) {
     const started = isDay(r.startedAt) ? r.startedAt : null, finished = isDay(r.finishedAt) ? r.finishedAt : null;
     if (!started && !finished) continue;
+    // dieselbe Lektüre steht schon als erste im Lesestand
+    if (finished && db.prepare('SELECT 1 FROM user_books WHERE user_id = ? AND book_id = ? AND finished_at = ?').get(userId, book.id, finished)) continue;
     if (db.prepare('SELECT 1 FROM rereads WHERE user_id = ? AND book_id = ? AND started_at IS ? AND finished_at IS ?').get(userId, book.id, started, finished)) continue;
     const rating = typeof r.rating === 'number' && r.rating >= 0.5 && r.rating <= 5 && r.rating * 2 === Math.round(r.rating * 2) ? r.rating : null;
     const id = Number(db.prepare('INSERT INTO rereads (user_id, book_id, started_at, finished_at, rating) VALUES (?, ?, ?, ?, ?)')

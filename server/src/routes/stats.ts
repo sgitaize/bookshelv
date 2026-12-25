@@ -2,13 +2,14 @@
  * Lesestatistik und Jahresrückblick – alles aus user_books (gelesen + Enddatum), Büchern, Reviews und Exemplaren.
  */
 import { HTTPException } from 'hono/http-exception';
-import { db } from '../db.ts';
+import { db, REREADS } from '../db.ts';
 import { isFriend } from '../friends.ts';
 import { requireUser } from '../auth.ts';
 import { router, idParam, body, int } from '../util.ts';
 import { bookBrief } from './books.ts';
 import { parseMoods, LIGHT, DARK } from './reviews.ts';
 import { langOf } from '../lang.ts';
+import { isDay, today } from '../day.ts';
 
 export const statsRoutes = router();
 
@@ -42,9 +43,9 @@ export function periodRange(period: string): { from: string; to: string; year: s
   }
   m = period.match(/^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/);
   if (m) {
-    const a = new Date(`${m[1]}T00:00:00Z`), b = new Date(`${m[2]}T00:00:00Z`);
     // echte Kalendertage (kein 2026-02-31), Ende nicht vor dem Anfang
-    if (isNaN(+a) || isNaN(+b) || a.toISOString().slice(0, 10) !== m[1] || b.toISOString().slice(0, 10) !== m[2] || b < a) return null;
+    if (!isDay(m[1]) || !isDay(m[2]) || m[2] < m[1]) return null;
+    const b = new Date(`${m[2]}T00:00:00Z`);
     b.setUTCDate(b.getUTCDate() + 1);
     return { from: m[1], to: b.toISOString().slice(0, 10), year: m[1].slice(0, 4) };
   }
@@ -64,7 +65,7 @@ function statsFor(userId: number, period: string | null, own: boolean) {
       WHERE ub.user_id = :u AND ub.status = 'read' AND ub.finished_at IS NOT NULL
       UNION ALL
       SELECT book_id, started_at, finished_at, ${own ? 'rating' : "CASE WHEN EXISTS (SELECT 1 FROM reviews p WHERE p.book_id = rereads.book_id AND p.user_id = :u AND p.visibility = 'private') THEN NULL ELSE rating END"}, 1
-      FROM rereads WHERE user_id = :u AND finished_at IS NOT NULL
+      FROM ${REREADS} rereads WHERE user_id = :u AND finished_at IS NOT NULL
     )
     SELECT b.id AS bookId, b.title, b.subtitle, b.authors, b.year, b.pages, b.cover, b.isbn13, b.subjects, b.language,
            r.started_at, r.finished_at, r.rating, r.reread, rv.moods, rv.pace,
@@ -142,6 +143,8 @@ function statsFor(userId: number, period: string | null, own: boolean) {
       rated: rated.length,
       rereads: rows.filter(r => r.reread).length,
       withMood: rows.filter(r => moodsOf(r).length).length,
+      // gelesen, aber ohne Enddatum: fehlt in allen Zeiträumen – die Oberfläche weist darauf hin
+      undated: (db.prepare("SELECT COUNT(*) AS n FROM user_books WHERE user_id = ? AND status = 'read' AND finished_at IS NULL").get(userId) as { n: number }).n,
       dnf: (db.prepare(`SELECT COUNT(*) AS n FROM user_books WHERE user_id = ? AND status = 'dnf' ${range ? 'AND finished_at >= ? AND finished_at < ?' : ''}`)
         .get(...(range ? [userId, range.from, range.to] : [userId])) as { n: number }).n
     },
@@ -187,15 +190,15 @@ export function goalOf(userId: number, year: number) {
   const done = db.prepare(`
     WITH readings AS (
       SELECT book_id FROM user_books WHERE user_id = :u AND status = 'read' AND finished_at >= :from AND finished_at < :to
-      UNION ALL SELECT book_id FROM rereads WHERE user_id = :u AND finished_at >= :from AND finished_at < :to
+      UNION ALL SELECT book_id FROM ${REREADS} rereads WHERE user_id = :u AND finished_at >= :from AND finished_at < :to
     )
     SELECT COUNT(*) AS books, COALESCE(SUM(CASE WHEN (SELECT group_concat(DISTINCT format) FROM copies WHERE book_id = r.book_id AND owner_id = :u) = 'audio'
       THEN 0 ELSE b.pages END), 0) AS pages
     FROM readings r JOIN books b ON b.id = r.book_id
   `).get({ u: userId, from: `${year}-01-01`, to: `${year + 1}-01-01` }) as { books: number; pages: number };
-  const now = new Date();
+  // Soll-Stand am Ende des heutigen Tages (am 31.12. ist das ganze Ziel fällig)
   const start = Date.UTC(year, 0, 1), end = Date.UTC(year + 1, 0, 1);
-  const share = now.getUTCFullYear() === year ? (now.getTime() - start) / (end - start) : null;
+  const share = Number(today().slice(0, 4)) === year ? (Date.parse(today()) + 86400_000 - start) / (end - start) : null;
   return {
     year, books: g.books, pages: g.pages, done,
     expected: share === null ? null : { books: g.books ? Math.round(g.books * share * 10) / 10 : null, pages: g.pages ? Math.round(g.pages * share) : null }
@@ -241,7 +244,7 @@ function libraryLanguages(userId: number) {
 
 /** Monate mit gelesenen Büchern (Auswahl im Teilen-Bild) */
 const FINISHED = `SELECT finished_at FROM user_books WHERE user_id = :u AND status = 'read' AND finished_at IS NOT NULL
-  UNION ALL SELECT finished_at FROM rereads WHERE user_id = :u AND finished_at IS NOT NULL`;
+  UNION ALL SELECT finished_at FROM ${REREADS} rereads WHERE user_id = :u AND finished_at IS NOT NULL`;
 
 const monthsOf = (userId: number) => (db.prepare(`SELECT DISTINCT substr(finished_at, 1, 7) AS m FROM (${FINISHED}) ORDER BY m DESC`)
   .all({ u: userId }) as { m: string }[]).map(r => r.m);
