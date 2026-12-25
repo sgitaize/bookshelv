@@ -9,6 +9,7 @@ enum WebMessage {
     case panel(String)
     case scan(id: Int, multi: Bool)
     case scanFeedback(text: String, kind: String)
+    case password(quiet: Bool)
     case session(user: (name: String, username: String)?, lang: String?)
 
     init?(_ body: Any) {
@@ -18,6 +19,7 @@ enum WebMessage {
         case "panel": self = .panel(d["s"] as? String ?? "overview")
         case "scan": self = .scan(id: d["id"] as? Int ?? 0, multi: d["multi"] as? Bool ?? false)
         case "scanFeedback": self = .scanFeedback(text: d["text"] as? String ?? "", kind: d["kind"] as? String ?? "ok")
+        case "password": self = .password(quiet: d["quiet"] as? Bool ?? false)
         case "session":
             let u = d["user"] as? [String: Any]
             let user = u.map { (name: $0["name"] as? String ?? "", username: $0["username"] as? String ?? "") }

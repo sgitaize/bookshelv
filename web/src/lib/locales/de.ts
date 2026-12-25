@@ -66,6 +66,7 @@ export default {
   "auth.password": "Passwort",
   "auth.password2": "Passwort wiederholen",
   "auth.pwMismatch": "Passwörter stimmen nicht überein",
+  "auth.savedPassword": "Gespeichertes Passwort verwenden",
   "auth.setup": "Ersteinrichtung",
   "auth.setupInfo": "Lege das Admin-Konto an. Das Setup-Token steht auf dem Server in",
   "auth.signIn": "Anmelden",

@@ -84,6 +84,23 @@ await simon.fill('Anmeldename', 'simon'); await simon.fill('Passwort', 'falsch12
 check('falsches Passwort wird abgelehnt', !(await simon.api('GET', '/me')).id);
 await simon.fill('Passwort', PW); await simon.tap('Anmelden', 'button[type=submit]'); await sleep(500);
 check('Anmelden klappt', (await simon.api('GET', '/me')).id === sid);
+{
+  // iOS-App: Passwortauswahl des Systems (Brücke nachgestellt) meldet an
+  const p = await person();
+  await p.page.evaluateOnNewDocument(() => {
+    window.sent = [];
+    window.bookshelvApp = { platform: 'ios', mode: 'remote', instance: location.origin, version: '1.2.0', scanner: false, passwords: true };
+    window.webkit = { messageHandlers: { bookshelv: { postMessage: m => window.sent.push(m) } } };
+  });
+  await p.go('/');
+  const asked = () => p.page.evaluate(() => window.sent.filter(m => m.a === 'password').map(m => m.quiet).join());
+  check('App: Anmeldeseite fragt nach gespeichertem Passwort', await asked() === 'true', await asked());
+  await p.tap('Gespeichertes Passwort verwenden');
+  check('App: Schlüssel öffnet die Auswahl', await asked() === 'true,false', await asked());
+  await p.page.evaluate(pw => window.bookshelvNative.dispatch({ type: 'password', username: 'simon', password: pw }), PW); await sleep(800);
+  check('App: gewähltes Passwort meldet an', (await p.api('GET', '/me')).id === sid);
+  await p.page.close();
+}
 
 await simon.go('/settings?s=invites');
 await simon.tap('Link erstellen');

@@ -28,6 +28,7 @@ struct RootView: View {
     @ObservedObject private var scan = ScanSession.shared
     @State private var pageColor = Color("LaunchBackground")
     @State private var lightPage = false
+    @State private var signedInOnce = false
 
     var body: some View {
         ZStack {
@@ -78,7 +79,8 @@ struct RootView: View {
             "mode": model.mode == .remote ? "remote" : "local",
             "instance": model.mode == .remote ? (model.instance ?? NSNull()) as Any : NSNull(),
             "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
-            "scanner": ScanSession.isAvailable
+            "scanner": ScanSession.isAvailable,
+            "passwords": model.mode == .remote && SavedPassword.available(for: model.instance)
         ]
     }
 
@@ -90,7 +92,16 @@ struct RootView: View {
             if ScanSession.isAvailable { scan.open(id: id, multi: multi) }
             else { WebBridge.shared.dispatch(["type": "scanClosed", "id": id]) }
         case .scanFeedback(let text, let kind): scan.show(text, kind: kind)
+        case .password(let quiet):
+            // nach dem Abmelden nicht gleich wieder ungefragt anbieten
+            guard model.mode == .remote, SavedPassword.available(for: model.instance), !(quiet && signedInOnce) else { return }
+            let instance = model.instance
+            SavedPassword.shared.request(quiet: quiet) { c in
+                guard let c, model.mode == .remote, model.instance == instance else { return }
+                WebBridge.shared.dispatch(["type": "password", "username": c.user, "password": c.password])
+            }
         case .session(let user, let lang):
+            if user != nil { signedInOnce = true }
             model.webUser = user
             model.pendingPath = nil
             if let lang { Task { await host.setLanguage(lang) } }

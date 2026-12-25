@@ -19,6 +19,7 @@
 		7F0E7C02992AF58500A89887 /* Bookshelv.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 974917DC3063C4C9DB68EEFC /* Bookshelv.storekit */; };
 		7FCD5D77D563B9605BE13F7E /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A190FA164FD548288565E8BF /* BackupManager.swift */; };
 		9E1573FF77317C5B4D74963D /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D15393BB2631052B1D23019A /* StoreKit.framework */; };
+		A1A50917517A3328B4753D6F /* SavedPassword.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8279AE27F5C3839E8F5818C9 /* SavedPassword.swift */; };
 		B2AD57B6C56F8E6C7015F3C0 /* NodeMobile.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D0D22980A7E191B366141868 /* NodeMobile.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B9625762CA05A307100CF298 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1825FFA73E9B925544436DC8 /* AppModel.swift */; };
 		C4E6A26F754445E02A00DE88 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 5CE9350AF12C757FB20DC8C5 /* libsqlite3.tbd */; };
@@ -59,6 +60,7 @@
 		77BEADD54339E206C51C25D8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7B311E95DDC18EAD92BABA92 /* AppPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPanel.swift; sourceTree = "<group>"; };
 		7FFD24277DF5D0E16BC8F4B6 /* NodeHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeHost.swift; sourceTree = "<group>"; };
+		8279AE27F5C3839E8F5818C9 /* SavedPassword.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPassword.swift; sourceTree = "<group>"; };
 		974917DC3063C4C9DB68EEFC /* Bookshelv.storekit */ = {isa = PBXFileReference; path = Bookshelv.storekit; sourceTree = "<group>"; };
 		9B4E6A090984DD3730EE2EF6 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		A110322BDECE782BD3678BCE /* Bookshelv-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Bookshelv-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -109,6 +111,7 @@
 			isa = PBXGroup;
 			children = (
 				E6CDD30CE7397924CE6F5A08 /* LibraryWebView.swift */,
+				8279AE27F5C3839E8F5818C9 /* SavedPassword.swift */,
 			);
 			path = Web;
 			sourceTree = "<group>";
@@ -331,6 +334,7 @@
 				E17798D3799E59EFBD55573B /* NodeHost.swift in Sources */,
 				00B4898420FBB0462782FA27 /* NodeStarter.c in Sources */,
 				4CB96968A1DA3232CDBE379D /* OnboardingView.swift in Sources */,
+				A1A50917517A3328B4753D6F /* SavedPassword.swift in Sources */,
 				6A85AA0338903E2BE0B9F6C6 /* ScannerView.swift in Sources */,
 				1BE1DF3B87DEA8870343A6CF /* TipJar.swift in Sources */,
 				E4350DEDBE9AB8113A454878 /* sqlite_napi.c in Sources */,
@@ -405,7 +409,7 @@
 				CODE_SIGN_ENTITLEMENTS = Bookshelv/Bookshelv.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 16;
 				DEAD_CODE_STRIPPING = NO;
 				ENABLE_BITCODE = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -439,7 +443,7 @@
 				CODE_SIGN_ENTITLEMENTS = Bookshelv/Bookshelv.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 16;
 				DEAD_CODE_STRIPPING = NO;
 				ENABLE_BITCODE = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;

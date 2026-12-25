@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { api } from '../lib/api.ts';
   import { loadSession, session, instance } from '../lib/state.svelte.ts';
-  import { inApp, openAppPanel, publicHost } from '../lib/app.svelte.ts';
+  import { app, inApp, openAppPanel, publicHost, askSavedPassword, onAppEvent } from '../lib/app.svelte.ts';
+  import Icon from '../components/Icon.svelte';
   import { router } from '../lib/router.svelte.ts';
   import { t, tn, i18n, fmtDate } from '../lib/i18n.svelte.ts';
 
@@ -20,6 +22,21 @@
   $effect(() => {
     if (mode === 'register' && inviteToken) api.get<typeof invite>(`/invites/check/${encodeURIComponent(inviteToken)}`).then(r => (invite = r));
     else if (mode === 'register') invite = instance.loaded ? { valid: instance.openRegistration } : null;
+  });
+
+  // App: gespeicherte Zugangsdaten anbieten; ausgewählt = gleich anmelden
+  let form = $state<HTMLFormElement>();
+  $effect(() => {
+    if (mode !== 'login' || !app.info?.passwords) return;
+    const off = onAppEvent(async ev => {
+      if (ev.type !== 'password' || busy) return;
+      username = ev.username;
+      password = ev.password;
+      await tick();
+      form?.requestSubmit();
+    });
+    askSavedPassword(true);
+    return off;
   });
 
   async function submit(e: SubmitEvent) {
@@ -59,7 +76,7 @@
     {#if mode === 'login'}<p class="muted">{inApp() ? t('auth.signInAt', { host: publicHost() }) : t('auth.tagline')}</p>{/if}
   </div>
 
-  <form class="stack" method="post" action={mode === 'login' ? '/login' : '/register'} onsubmit={submit}>
+  <form class="stack" bind:this={form} method="post" action={mode === 'login' ? '/login' : '/register'} onsubmit={submit}>
     {#if mode === 'setup'}
       <h2>{t('auth.setup')}</h2>
       <p class="muted small">{t('auth.setupInfo')} <code>data/setup-token.txt</code>.</p>
@@ -89,9 +106,10 @@
       {#if mode !== 'login'}
         <label class="field"><span>{t('auth.displayName')}</span><input name="nickname" id="nickname" bind:value={displayName} maxlength="60" autocomplete="nickname" placeholder={t('auth.displayNamePh')} /></label>
       {/if}
-      <label class="field"><span>{t('auth.password')}</span>
+      <div class="pw"><label class="field"><span>{t('auth.password')}</span>
         <input type="password" name="password" id="password" bind:value={password} required minlength={mode === 'login' ? 1 : 8} autocomplete={mode === 'login' ? 'current-password' : 'new-password'} />
       </label>
+      {#if mode === 'login' && app.info?.passwords}<button type="button" class="key" aria-label={t('auth.savedPassword')} onclick={() => askSavedPassword()}><Icon name="key" size={20} /></button>{/if}</div>
       {#if mode !== 'login'}
         <label class="field"><span>{t('auth.password2')}</span><input type="password" name="password-confirm" id="password-confirm" bind:value={password2} required minlength="8" autocomplete="new-password" /></label>
       {/if}
@@ -147,6 +165,9 @@
   @keyframes rise { from { transform: translateY(30px); opacity: 0; } }
   form { width: min(360px, 100%); }
   form .primary { min-height: 48px; margin-top: 0.3rem; }
+  .pw { position: relative; }
+  .pw:has(.key) input { padding-right: 3.2rem; }
+  .key { position: absolute; right: 0; bottom: 0; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border: none; background: none; color: var(--accent); }
   footer { text-align: center; }
   .lang { padding: 0.6rem 0; border: none; background: none; color: var(--accent); font-size: inherit; font-weight: 500; }
   .lang:hover { background: none; text-decoration: underline; }

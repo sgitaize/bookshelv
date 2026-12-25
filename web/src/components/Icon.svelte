@@ -46,6 +46,7 @@
     down: 'm6 9 6 6 6-6',
     activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
     upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m14-7-5-5-5 5m5-5v12',
+    key: 'M15 14a5 5 0 1 0-4.6-3.1L3 18.3V21h3.5v-2.5H9V16l2.4-2.4A5 5 0 0 0 15 14Zm1.5-6.5h.01',
     keyboard: 'M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10'
   };
   let { name, size = 20 }: { name: string; size?: number } = $props();

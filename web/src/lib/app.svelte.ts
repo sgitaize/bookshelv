@@ -16,6 +16,8 @@ export type AppInfo = {
   version: string;
   /** nativer ISBN-Scanner vorhanden (iOS: VisionKit) */
   scanner: boolean;
+  /** Passwortauswahl des Systems für diese Instanz vorhanden (iOS) */
+  passwords?: boolean;
 };
 
 type Native = { postMessage(m: unknown): void };
@@ -55,6 +57,7 @@ export type AppEvent =
   | { type: 'scanClosed'; id: number }
   | { type: 'file'; name: string; text: string }
   | { type: 'navigate'; path: string }
+  | { type: 'password'; username: string; password: string }
   | { type: 'refresh' };
 
 type Listener = (ev: AppEvent) => void;
@@ -74,6 +77,11 @@ export function haptic(kind: 'light' | 'medium' | 'success' | 'warning' | 'error
 /** App-Einstellungen (Sicherung, Konto verbinden, Instanz wechseln, Unterstützen) als native Ansicht öffnen */
 export function openAppPanel(section: 'overview' | 'backup' | 'connect' | 'switch' | 'support' = 'overview') {
   post('panel', { s: section });
+}
+
+/** Passwortauswahl des Systems öffnen; die Antwort kommt als Ereignis „password“. quiet = nur, wenn etwas gespeichert ist */
+export function askSavedPassword(quiet = false) {
+  if (app.info?.passwords) post('password', { quiet });
 }
 
 /** nativer Scanner gerade offen → Hinweise (Toasts) erscheinen auch dort */
