@@ -31,7 +31,7 @@
 </script>
 
 <section class="stack">
-  <h1>{user ? t('feed.userTitle') : t('feed.activity')}</h1>
+  <h1>{user ? t('feed.userTitle') : t('tab.feed')}</h1>
   {#if !user}
     <div class="segmented">
       <button class:active={scope === 'friends'} onclick={() => (scope = 'friends')}>{t('feed.scopeFriends')}</button>

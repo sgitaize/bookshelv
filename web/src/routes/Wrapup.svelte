@@ -188,7 +188,6 @@
 </script>
 
 <section class="stack">
-  <a href="/stats?year={year}" class="back"><Icon name="back" size={16} /> {t('stats.title')}</a>
   <h1>{t('stats.wrapup', { y: year })}</h1>
   {#if !s}
     <Loading />
@@ -205,6 +204,5 @@
 
 <style>
   section { max-width: 560px; margin: 0 auto; }
-  .back { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); }
   canvas { width: 100%; height: auto; aspect-ratio: 1080 / 1350; border-radius: var(--radius); box-shadow: var(--shadow); background: #121516; }
 </style>

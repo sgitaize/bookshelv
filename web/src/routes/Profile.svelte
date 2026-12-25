@@ -81,6 +81,18 @@
     </div>
     {/if}
 
+    {#if own}
+      <!-- Regal, Lesen und Freunde stehen in der Hauptnavigation, hier nur, was die Person selbst betrifft -->
+      <ul class="card nav">
+        <li><a href="/settings"><span class="ic"><Icon name="settings" size={18} /></span><span class="lbl">{t('settings.title')}</span><Icon name="chevron" size={18} /></a></li>
+        <li><a href="/authors"><span class="ic"><Icon name="bell" size={18} /></span><span class="lbl">{t('authors.title')}</span><Icon name="chevron" size={18} /></a></li>
+        {#if inApp()}
+          <li><button onclick={() => openAppPanel('support')}><span class="ic"><Icon name="heart" size={18} /></span><span class="lbl">{t('appx.supportTitle')}</span><Icon name="chevron" size={18} /></button></li>
+        {/if}
+        {#if session.me?.isAdmin && !isLocal()}<li><a href="/admin"><span class="ic"><Icon name="shield" size={18} /></span><span class="lbl">Admin</span><Icon name="chevron" size={18} /></a></li>{/if}
+      </ul>
+    {/if}
+
     {#if p.shelfVisible}
       <div class="favs">
         <h2>
@@ -129,27 +141,7 @@
       <p class="muted">{p.relation === 'friend' || own ? t('profile.private') : t('profile.notFriend')}</p>
     {/if}
 
-    {#if own}
-      <!-- Eigene Bereiche als Listen (wie Einstellungen) statt vieler unterschiedlich breiter Knöpfe -->
-      <ul class="card nav">
-        <li><a href="/library"><span class="ic"><Icon name="library" size={18} /></span><span class="lbl">{t('shelf.mine')}</span><Icon name="chevron" size={18} /></a></li>
-        <li><a href="/stats"><span class="ic"><Icon name="chart" size={18} /></span><span class="lbl">{t('stats.title')}</span><Icon name="chevron" size={18} /></a></li>
-        <li><a href="/lists"><span class="ic"><Icon name="list" size={18} /></span><span class="lbl">{t('list.title')}</span><Icon name="chevron" size={18} /></a></li>
-        <li><a href="/loans"><span class="ic"><Icon name="users" size={18} /></span><span class="lbl">{t('loan.title')}</span><Icon name="chevron" size={18} /></a></li>
-        {#if !isLocal()}<li><a href="/reads"><span class="ic"><Icon name="message" size={18} /></span><span class="lbl">{t('reads.title')}</span><Icon name="chevron" size={18} /></a></li>{/if}
-        <li><a href="/series"><span class="ic"><Icon name="library" size={18} /></span><span class="lbl">{t('series.mine')}</span><Icon name="chevron" size={18} /></a></li>
-        <li><a href="/authors"><span class="ic"><Icon name="bell" size={18} /></span><span class="lbl">{t('authors.title')}</span><Icon name="chevron" size={18} /></a></li>
-        <li><a href="/history"><span class="ic"><Icon name="book" size={18} /></span><span class="lbl">{t('hist.title')}</span><Icon name="chevron" size={18} /></a></li>
-        <li><a href="/wishlist"><span class="ic"><Icon name="bookmark" size={18} /></span><span class="lbl">{t('wish.title')}</span>{#if p.wishlistCount}<span class="count">{p.wishlistCount}</span>{/if}<Icon name="chevron" size={18} /></a></li>
-      </ul>
-      <ul class="card nav">
-        <li><a href="/settings"><span class="ic"><Icon name="settings" size={18} /></span><span class="lbl">{t('settings.title')}</span><Icon name="chevron" size={18} /></a></li>
-        {#if inApp()}
-          <li><button onclick={() => openAppPanel('support')}><span class="ic"><Icon name="heart" size={18} /></span><span class="lbl">{t('appx.supportTitle')}</span><Icon name="chevron" size={18} /></button></li>
-        {/if}
-        {#if session.me?.isAdmin && !isLocal()}<li><a href="/admin"><span class="ic"><Icon name="shield" size={18} /></span><span class="lbl">Admin</span><Icon name="chevron" size={18} /></a></li>{/if}
-      </ul>
-    {:else}
+    {#if !own}
     <div class="row actions">
       {#if p.shelfVisible}
         <a class="btn dark" href="/people/{p.id}/shelf"><Icon name="library" size={16} /> {t('profile.toShelf')}</a>
@@ -199,13 +191,11 @@
   .section-head { width: 100%; margin-top: 0.6rem; }
   .book-row { width: 100%; }
   .actions { justify-content: center; margin-top: 1rem; }
-  .nav { list-style: none; margin: 1rem 0 0; padding: 0.3rem 0; width: 100%; min-width: 0; overflow: hidden; text-align: left; }
-  .nav + .nav { margin-top: 0.8rem; }
+  .nav { list-style: none; margin: 0 0 1.8rem; padding: 0.3rem 0; width: 100%; min-width: 0; overflow: hidden; text-align: left; }
   .nav li + li { border-top: 1px solid var(--line); }
   .nav a, .nav button { display: flex; align-items: center; gap: 0.8rem; width: 100%; min-width: 0; padding: 0.6rem 1rem; color: var(--text);
     background: none; border: 0; border-radius: 0; font: inherit; text-align: left; cursor: pointer; box-shadow: none; min-height: 0; }
   .nav a:hover, .nav button:hover { text-decoration: none; background: var(--surface-2); }
   .nav .ic { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px; background: var(--surface-2); color: var(--accent); }
   .nav .lbl { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nav .count { color: var(--muted); font-variant-numeric: tabular-nums; }
 </style>

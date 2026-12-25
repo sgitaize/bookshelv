@@ -1,22 +1,24 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { router } from '../lib/router.svelte.ts';
-  import { notifications, isLocal } from '../lib/state.svelte.ts';
+  import { notifications, isLocal, session } from '../lib/state.svelte.ts';
   import { pending, writes } from '../lib/offline.svelte.ts';
+  import Avatar from './Avatar.svelte';
+  import { sectionOf } from './SectionTabs.svelte';
   // Glocke zählt ungelesene Benachrichtigungen plus Offline-Scans, die noch auf dem Gerät warten
   const badge = $derived(notifications.unread + pending.items.length + writes.items.length);
-  import { t, tn, i18n, fmtDate } from '../lib/i18n.svelte.ts';
+  import { t } from '../lib/i18n.svelte.ts';
 
+  const section = $derived(sectionOf(router.path));
   const items = $derived([
     { href: '/', icon: 'home', label: t('nav.home'), active: router.path === '/' },
-    { href: '/library', icon: 'library', label: t('nav.library'), active: router.path === '/library' },
-    { href: '/add', icon: 'scan', label: t('nav.add'), active: router.path === '/add' },
-    // Lokal (App ohne Konto) gibt es keine Freund*innen – dort steht die Statistik an der Stelle
-    isLocal()
-      ? { href: '/stats', icon: 'chart', label: t('nav.stats'), active: ['/stats', '/wrapup', '/share'].includes(router.path) }
-      : { href: '/people', icon: 'users', label: t('nav.friends'), active: router.path.startsWith('/people') },
-    { href: '/me', icon: 'user', label: t('nav.profile'), active: ['/me', '/settings', '/admin', '/loans', '/history', '/wishlist', '/import', ...(isLocal() ? [] : ['/stats', '/wrapup'])].includes(router.path) }
+    { href: '/library', icon: 'library', label: t('nav.library'), active: section === 'shelf' },
+    { href: '/add', icon: 'plus', label: t('nav.add'), active: router.path === '/add' },
+    { href: '/reading', icon: 'book', label: t('nav.reading'), active: section === 'reading' },
+    // Lokal (App ohne Konto) gibt es keine Freund*innen
+    ...(isLocal() ? [] : [{ href: '/feed', icon: 'users', label: t('nav.friends'), active: section === 'friends' }])
   ]);
+  const mine = $derived(['/me', '/settings', '/admin', '/authors', '/import', '/imports'].includes(router.path));
 
   let q = $state('');
   function search(e: SubmitEvent) {
@@ -38,17 +40,20 @@
     <Icon name="bell" size={22} />
     {#if badge}<span class="badge">{badge > 9 ? '9+' : badge}</span>{/if}
   </a>
-  <nav class="desktop">
+  <a href="/me" class="me" class:active={mine} aria-label={t('nav.profile')} title={t('nav.profile')}>
+    <Avatar name={session.me?.displayName || 'b'} url={session.me?.avatarUrl} size={32} />
+  </a>
+  <nav class="desktop" aria-label={t('nav.main')}>
     {#each items as it}
-      <a href={it.href} class:active={it.active}><Icon name={it.icon} size={18} />{it.label}</a>
+      <a href={it.href} class:active={it.active} aria-current={it.active ? 'true' : undefined}><Icon name={it.icon} size={18} />{it.label}</a>
     {/each}
   </nav>
 </header>
 
 <nav class="tabbar" aria-label={t('nav.main')}>
   {#each items as it}
-    <a href={it.href} class:active={it.active} aria-label={it.label}>
-      <Icon name={it.icon} size={24} />
+    <a href={it.href} class:active={it.active} aria-current={it.active ? 'true' : undefined}>
+      <Icon name={it.icon} size={22} /><span>{it.label}</span>
     </a>
   {/each}
 </nav>
@@ -71,6 +76,8 @@
   .bell { position: relative; color: var(--text); display: grid; place-items: center; padding: 0.4rem; border-radius: 999px; }
   .bell:hover { background: var(--surface-2); text-decoration: none; }
   .bell.active { color: var(--accent); }
+  .me { display: grid; place-items: center; min-width: 40px; min-height: 40px; margin-left: -0.5rem; border-radius: 50%; }
+  .me.active :global(.avatar) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .badge {
     position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
     background: var(--danger); color: #fff; font-size: 0.68rem; font-weight: 700; display: grid; place-items: center;
@@ -91,8 +98,8 @@
     height: 62px;
     display: flex; justify-content: space-around; align-items: center;
     padding: 0 6px;
-    border-radius: 999px;
-    background: var(--glass);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
     backdrop-filter: blur(20px) saturate(1.6);
     -webkit-backdrop-filter: blur(20px) saturate(1.6);
     border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
@@ -100,16 +107,19 @@
   }
   .tabbar a {
     display: grid; place-items: center;
-    width: 64px; height: 50px; border-radius: 999px;
-    color: var(--text);
+    flex: 1 1 0; min-width: 0; height: 52px; border-radius: 16px; align-content: center; gap: 2px;
+    color: var(--muted);
     transition: background 0.2s, color 0.2s;
   }
+  .tabbar span { font-size: 0.68rem; line-height: 1.2; white-space: nowrap; }
+  @media (max-width: 360px) { .tabbar { padding: 0 2px; } .tabbar span { font-size: 0.6rem; letter-spacing: -0.03em; } }
   .tabbar a:hover { text-decoration: none; }
-  .tabbar a.active { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--accent); }
+  .tabbar a.active { color: var(--accent); font-weight: 600; }
 
   /* Desktop-Navigation erst ab 1000px – iPad hochkant bekommt die Tabbar (passt besser zu Touch) */
   @media (min-width: 1000px) {
     .bell { order: 3; }
+    .me { order: 4; }
     .brand { display: flex; }
     .desktop { display: flex; }
     .tabbar { display: none; }

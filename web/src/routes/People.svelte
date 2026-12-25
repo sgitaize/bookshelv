@@ -43,7 +43,7 @@
 
 <section class="stack">
   <div class="spread">
-    <h1>{t('nav.friends')}</h1>
+    <h1>{t('tab.people')}</h1>
     <a href="/settings?s=invites" class="btn"><Icon name="link" size={16} /> {t('people.invite')}</a>
   </div>
   <input type="search" bind:value={q} placeholder={t('people.search')} aria-label={t('people.search')} oninput={() => (found = null)} />

@@ -4,6 +4,9 @@
   import { session, loadSession, loadInstance, toasts, toast, dropToast, pollNotifications, isLocal } from './lib/state.svelte.ts';
   import { api } from './lib/api.ts';
   import Nav from './components/Nav.svelte';
+  import SectionTabs from './components/SectionTabs.svelte';
+  import Reading from './routes/Reading.svelte';
+  import Goals from './routes/Goals.svelte';
   import Auth from './routes/Auth.svelte';
   import Shelf from './routes/Shelf.svelte';
   import Home from './routes/Home.svelte';
@@ -114,6 +117,7 @@
   <Nav />
   {#if !net.online}<div class="offbar" role="status">{t('offline.bar')}{#if writes.items.length}{' '}{t('offline.barQueued', { n: writes.items.length })}{/if} <a href="/add">{t('offline.barScan')}</a></div>{/if}
   <main>
+    <SectionTabs />
     {#key `${router.path}?${router.query}#${router.visit}`}
       <div in:fly={{ y: 8, duration: 180 }}>
         {#if isLocal() && (router.path.startsWith('/people') || router.path.startsWith('/reads') || router.path === '/admin')}
@@ -126,6 +130,8 @@
         {:else if router.path === '/'}<Home />
         {:else if router.path === '/library'}<Shelf />
         {:else if router.path === '/me'}<Profile />
+        {:else if router.path === '/reading'}<Reading />
+        {:else if router.path === '/goal'}<Goals />
         {:else if router.path === '/add'}<Add />
         {:else if book}<Book id={Number(book.id)} />
         {:else if router.path === '/people'}<People />
