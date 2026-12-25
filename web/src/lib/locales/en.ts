@@ -452,6 +452,8 @@ export default {
   "shelf.plusEbook": "+ e-book",
   "notif.title": "Notifications",
   "notif.none": "No notifications yet.",
+  "news.title": "New in version {v}",
+  "news.older": "Earlier versions",
   "notif.allRead": "Mark all as read",
   "notif.loan_new": "{name} lent you “{title}”",
   "notif.loan_returned": "{name} marked “{title}” as returned",

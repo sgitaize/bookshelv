@@ -3,10 +3,11 @@
   import { router } from '../lib/router.svelte.ts';
   import { notifications, isLocal, session } from '../lib/state.svelte.ts';
   import { pending, writes } from '../lib/offline.svelte.ts';
+  import { news } from '../lib/changelog.svelte.ts';
   import Avatar from './Avatar.svelte';
   import { sectionOf } from './SectionTabs.svelte';
-  // Glocke zählt ungelesene Benachrichtigungen plus Offline-Scans, die noch auf dem Gerät warten
-  const badge = $derived(notifications.unread + pending.items.length + writes.items.length);
+  // Glocke zählt ungelesene Benachrichtigungen plus Offline-Scans, die noch auf dem Gerät warten, plus „Neu in dieser Version“
+  const badge = $derived(notifications.unread + pending.items.length + writes.items.length + (news.unread ? 1 : 0));
   import { t } from '../lib/i18n.svelte.ts';
 
   const section = $derived(sectionOf(router.path));

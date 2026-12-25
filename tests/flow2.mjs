@@ -198,6 +198,26 @@ await simon.go('/stats');
 check('Statistik zeigt gelesene Bücher', /\b3\b/.test(await simon.text()) && !/undefined|NaN/.test(await simon.text()));
 for (const u of ['/wrapup', '/share', '/history', '/feed', '/reading', '/imports', '/legal', '/notifications']) { await simon.go(u); const t = await simon.text(); check(`${u} ohne Platzhalter`, t.length > 60 && !/undefined|NaN|\[object|\{[a-z]+\}/.test(t), t.slice(0, 200)); }
 
+// ---------- „Neu in dieser Version“ bei der Glocke ----------
+const bell = () => simon.page.$eval('.bell', b => Number(b.innerText.trim() || 0));
+const newsOpen = () => simon.page.$eval('details.news', d => d.open);
+await simon.go('/settings'); const fresh0 = await bell();
+await simon.page.evaluate(() => localStorage.removeItem('bookshelv-news'));
+await simon.go('/settings');
+check('neues Konto: kein Hinweis auf alte Neuerungen', await bell() === fresh0);
+const bodyMe = JSON.stringify({ ...await simon.api('GET', '/me'), createdAt: '2026-01-01 10:00:00' });
+const older = r => (r.url().endsWith('/api/me') && r.method() === 'GET' ? r.respond({ status: 200, contentType: 'application/json', body: bodyMe }) : r.continue());
+await simon.page.setRequestInterception(true);
+simon.page.on('request', older);
+await simon.go('/settings');
+check('bestehendes Konto: Glocke zählt die Neuerung', await bell() === fresh0 + 1, `${fresh0} → ${await bell()}`);
+await simon.go('/notifications');
+check('Neuerungen aufgeklappt, Glocke wieder ruhig', await newsOpen() && (await simon.text()).includes('Neu in Version') && await bell() === fresh0);
+await simon.page.screenshot({ path: process.env.NEWS_SHOT ?? path.join(dir, 'news.png') });
+await simon.go('/notifications');
+check('beim nächsten Mal zugeklappt', !await newsOpen());
+simon.page.off('request', older); await simon.page.setRequestInterception(false);
+
 // ---------- Leseliste: anlegen, füllen, sortieren, bearbeiten, teilen, löschen ----------
 await simon.go('/lists'); await simon.tap('Neue Liste'); await simon.fill('Name', 'Sommer'); await simon.tap('Anlegen', 'button.primary'); await sleep(400);
 const list = (await simon.api('GET', '/lists')).find?.(l => l.name === 'Sommer') ?? (await simon.api('GET', '/lists')).mine?.find(l => l.name === 'Sommer');
