@@ -4,7 +4,7 @@ let ok = 0, fail = 0;
 const check = (n, c, x = '') => { c ? ok++ : (fail++, console.log('✗', n, x)); };
 let cookie = '';
 const req = async (m, u, b) => {
-  const r = await fetch(base + u, { method: m, headers: { ...(m !== 'GET' ? { 'Content-Type': 'application/json' } : {}), cookie }, body: m !== 'GET' ? JSON.stringify(b ?? {}) : undefined });
+  const r = await fetch(base + u, { method: m, headers: { ...(m !== 'GET' ? { 'Content-Type': 'application/json' } : {}), 'x-today': new Date().toISOString().slice(0, 10), cookie }, body: m !== 'GET' ? JSON.stringify(b ?? {}) : undefined });
   const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
   return { status: r.status, data: await r.json().catch(() => null) };
 };

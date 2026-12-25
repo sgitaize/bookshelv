@@ -73,6 +73,7 @@ if (other) await page.select('[role=dialog] select', other);
 await sleep(200);
 await page.$$eval('[role=dialog] input:not([type=date])', (l, v) => { const i = l[0]; i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, PERSON);
 await tap('Verleihen', 'button.primary');
+await page.waitForFunction(() => !document.querySelector('[role=dialog]'), { timeout: 5000 }).catch(() => {}); // Speichern + Laden darf dauern
 check('Dialog zu, Buch verliehen', await dialogs() === 0 && (await text()).includes('Verliehen an ' + PERSON), (await text()).match(/Verliehen an.*/)?.[0]);
 await go('/loans');
 check('Verleih-Seite nennt Buch und Person', (await text()).includes(TITLE) && (await text()).includes(PERSON));

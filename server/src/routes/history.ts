@@ -4,7 +4,7 @@
  */
 import { HTTPException } from 'hono/http-exception';
 import { db, lowerSql, REREADS } from '../db.ts';
-import { isDay } from '../day.ts';
+import { isDay, oldClient } from '../day.ts';
 import { requireUser } from '../auth.ts';
 import { router, int } from '../util.ts';
 import { bookBrief } from './books.ts';
@@ -70,7 +70,7 @@ historyRoutes.get('/history', c => {
   const rows = db.prepare(`
     SELECT e.*, b.id AS bookId, b.title, b.subtitle, b.authors, b.year, b.pages, b.cover
     ${from}
-    ORDER BY e.date DESC, ${ORDER_SQL} DESC, b.title, e.book_id LIMIT ${PAGE} OFFSET :offset
+    ORDER BY e.date DESC, ${ORDER_SQL} DESC, b.title, e.book_id LIMIT ${oldClient() ? 1000 : PAGE} OFFSET :offset
   `).all({ ...params, offset }) as Array<Record<string, unknown>>;
 
   const events = rows

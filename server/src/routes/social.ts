@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import { db, REREADS } from '../db.ts';
+import { oldClient } from '../day.ts';
 import { friendSql } from '../friends.ts';
 import { loanReminders } from '../notify.ts';
 import { config } from '../config.ts';
@@ -117,7 +118,7 @@ socialRoutes.get('/notifications', c => {
   return c.json({
     unread: unread(u.id),
     items: rows.map(r => ({
-      id: r.id, type: r.type, refId: r.refId, createdAt: r.createdAt, read: !!r.readAt,
+      id: r.id, type: r.type === 'comment_reply' && oldClient() ? 'comment' : r.type, refId: r.refId, createdAt: r.createdAt, read: !!r.readAt,
       actor: r.actorId ? { id: r.actorId, displayName: r.actorName, avatarUrl: avatarUrl(r.actorAvatar) }
         : r.actorLabel ? { id: null, displayName: r.actorLabel, avatarUrl: null } : null,
       book: r.bookId ? bookBrief(r) : null,

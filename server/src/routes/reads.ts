@@ -14,7 +14,7 @@ import { notify } from '../notify.ts';
 import { avatarUrl } from './social.ts';
 import { isFriend, isBlocked, notBlockedSql } from '../friends.ts';
 import { openReread } from './rereads.ts';
-import { isDay } from '../day.ts';
+import { isDay, oldClient } from '../day.ts';
 
 export const readRoutes = router();
 
@@ -103,6 +103,7 @@ readRoutes.post('/reads', async c => {
 readRoutes.get('/reads/:id', c => {
   const u = requireUser(c);
   const r = readFor(u, idParam(c));
+  if (oldClient()) accept(r.id, u.id); // alte Apps haben kein „Mitlesen“: dort heißt Öffnen wie bisher mitmachen
   const me = positionOf(u.id, r.book_id), invited = !hasAccepted(r.id, u.id);
   const posts = (db.prepare(`
     SELECT p.*, u.display_name AS name, u.avatar FROM buddy_posts p JOIN users u ON u.id = p.user_id

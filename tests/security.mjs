@@ -29,7 +29,7 @@ function client(ip) {
   const f = async (method, url, body, headers = {}) => {
     const json = method !== 'GET';
     // bei zu großen Anfragen legt der Server auf, bevor alles gesendet ist
-    const res = await fetch(base + '/api' + url, { method, headers: { ...(json ? { 'content-type': 'application/json' } : {}), ...(ip ? { 'x-forwarded-for': ip } : {}), cookie, ...headers }, body: json ? (typeof body === 'string' ? body : JSON.stringify(body ?? {})) : undefined }).catch(e => ({ status: `abgelehnt (${e.cause?.code})`, headers: new Headers(), text: async () => '' }));
+    const res = await fetch(base + '/api' + url, { method, headers: { ...(json ? { 'content-type': 'application/json' } : {}), 'x-today': new Date().toISOString().slice(0, 10), ...(ip ? { 'x-forwarded-for': ip } : {}), cookie, ...headers }, body: json ? (typeof body === 'string' ? body : JSON.stringify(body ?? {})) : undefined }).catch(e => ({ status: `abgelehnt (${e.cause?.code})`, headers: new Headers(), text: async () => '' }));
     const sc = res.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     const text = await res.text(); let data = text; try { data = JSON.parse(text); } catch {}
     return { status: res.status, data, headers: res.headers, setCookie: sc };

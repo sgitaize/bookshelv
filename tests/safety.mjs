@@ -43,7 +43,7 @@ function client() {
   let cookie = '';
   return async (method, url, body, headers = {}) => {
     const json = method !== 'GET';
-    const res = await fetch(`http://localhost:${PORT}/api${url}`, { method, headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), cookie, ...headers }, body: json ? J(body ?? {}) : undefined });
+    const res = await fetch(`http://localhost:${PORT}/api${url}`, { method, headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), 'x-today': new Date().toISOString().slice(0, 10), cookie, ...headers }, body: json ? J(body ?? {}) : undefined });
     const sc = res.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     let data = null; try { data = await res.json(); } catch {}
     return { status: res.status, data };

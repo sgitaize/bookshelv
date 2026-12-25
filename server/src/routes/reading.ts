@@ -12,7 +12,7 @@ import { relationOf, isBlocked } from '../friends.ts';
 import { MOODS, PACES, parseMoods } from './reviews.ts';
 import { readCount } from './rereads.ts';
 import { goalOf } from './stats.ts';
-import { isDay, today } from '../day.ts';
+import { isDay, latestDay, oldClient, today } from '../day.ts';
 import { avoidedTags } from './contentnotes.ts';
 import { blockedByMe } from './moderation.ts';
 
@@ -69,7 +69,7 @@ export function setReading(userId: number, bookId: number, p: Patch) {
 
 /** Angegebene Daten gegen das prüfen, was schon gespeichert ist (oft wird nur eines der beiden geändert) */
 export function checkDates(userId: number, bookId: number, p: Patch) {
-  if ([p.startedAt, p.finishedAt].some(d => d && d > today())) throw new HTTPException(400, { message: 'Datum liegt in der Zukunft' });
+  if ([p.startedAt, p.finishedAt].some(d => d && d > latestDay())) throw new HTTPException(400, { message: 'Datum liegt in der Zukunft' });
   const cur = db.prepare('SELECT * FROM user_books WHERE user_id = ? AND book_id = ?').get(userId, bookId) as ReadingRow | undefined;
   const status = p.status ?? cur?.status;
   if (status === 'unread' || (status === 'reading' && !p.finishedAt)) return;
@@ -128,7 +128,7 @@ const readingList = (userId: number, where: string, order: string, limit = 20) =
     book: bookBrief(r), status: r.status, progress: r.progress, startedAt: r.startedAt, finishedAt: r.finishedAt
   }));
 
-/** Was die Person gerade liest – auch zum wiederholten Mal (dann mit rereadId, Fortschritt der laufenden Lektüre) */
+/** Was die Person gerade liest – auch zum wiederholten Mal (dann mit rereadId, Fortschritt der laufenden Lektüre); alte Apps kennen das nicht */
 const readingNow = (userId: number, limit = 20) => (db.prepare(`
   SELECT * FROM (
     SELECT b.id AS bookId, b.title, b.subtitle, b.authors, b.year, b.pages, b.cover, 'reading' AS status, ub.progress,
@@ -136,9 +136,9 @@ const readingNow = (userId: number, limit = 20) => (db.prepare(`
     FROM user_books ub JOIN books b ON b.id = ub.book_id WHERE ub.user_id = :u AND ub.status = 'reading'
     UNION ALL
     SELECT b.id, b.title, b.subtitle, b.authors, b.year, b.pages, b.cover, 'reading', r.progress, r.started_at, r.id, r.created_at
-    FROM ${REREADS} r JOIN books b ON b.id = r.book_id WHERE r.user_id = :u AND r.finished_at IS NULL
+    FROM ${REREADS} r JOIN books b ON b.id = r.book_id WHERE r.user_id = :u AND r.finished_at IS NULL AND NOT :old
   ) ORDER BY ts DESC LIMIT ${limit}
-`).all({ u: userId }) as Array<Record<string, unknown>>).map(r => ({
+`).all({ u: userId, old: oldClient() ? 1 : 0 }) as Array<Record<string, unknown>>).map(r => ({
   book: bookBrief(r), status: r.status, progress: r.progress, startedAt: r.startedAt, finishedAt: null, rereadId: r.rereadId
 }));
 
@@ -262,6 +262,6 @@ readingRoutes.get('/users/:id/profile', c => {
     top: p.visible ? topOf(p.id) : [],
     favorites: p.visible ? readingList(p.id, 'ub.favorite = 1', 'ub.updated_at DESC', 300).map(r => r.book) : [],
     wishlistCount: p.visible ? n('SELECT COUNT(*) AS n FROM wishlist WHERE user_id = ?', p.id) : 0,
-    reading: p.visible ? readingNow(p.id, 10).map(r => r.book) : []
+    reading: p.visible ? [...new Map(readingNow(p.id, 10).map(r => [r.book.id, r.book])).values()] : []
   });
 });

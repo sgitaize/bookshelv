@@ -62,7 +62,7 @@ app.use('/api/*', (c, next) => {
   const p = c.req.path;
   if (/^\/api\/(login|register|setup|logout)$/.test(p)) return small(c, next);
   if (p.startsWith('/api/fed/')) return fed(c, next);
-  return c.get('user') && p.startsWith('/api/imports') ? large(c, next) : c.get('user') ? normal(c, next) : small(c, next);
+  return c.get('user') && p.startsWith('/api/import') ? large(c, next) : c.get('user') ? normal(c, next) : small(c, next);
 });
 app.use('/api/*', withToday);
 app.use('/api/*', localGuard);

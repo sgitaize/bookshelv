@@ -9,7 +9,7 @@ import { requireUser } from '../auth.ts';
 import { router, body, idParam, int, notFound } from '../util.ts';
 import { getBook } from './books.ts';
 import { rating } from './reviews.ts';
-import { isDay, today } from '../day.ts';
+import { isDay, latestDay, today } from '../day.ts';
 
 export const rereadRoutes = router();
 
@@ -42,7 +42,7 @@ function values(b: Record<string, unknown>, cur?: RereadRow) {
   };
   const startedAt = date(b.startedAt, cur?.started_at ?? null), finishedAt = date(b.finishedAt, cur?.finished_at ?? null);
   if (startedAt && finishedAt && finishedAt < startedAt) throw new HTTPException(400, { message: 'Das Ende liegt vor dem Beginn' });
-  if ((startedAt && startedAt > today()) || (finishedAt && finishedAt > today())) throw new HTTPException(400, { message: 'Datum liegt in der Zukunft' });
+  if ((startedAt && startedAt > latestDay()) || (finishedAt && finishedAt > latestDay())) throw new HTTPException(400, { message: 'Datum liegt in der Zukunft' });
   return { startedAt, finishedAt, rating: b.rating === undefined ? cur?.rating ?? null : rating(b.rating) };
 }
 

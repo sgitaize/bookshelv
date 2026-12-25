@@ -7,7 +7,7 @@ import { requireUser, type User } from '../auth.ts';
 import { dnbUnavailable, lookupIsbnFast, normalizeIsbn, searchCatalog, fetchCover, previewCover, deleteCoverFile, type BookData, type CoverHint } from '../catalog.ts';
 import { router, body, str, int, oneOf, idParam, notFound } from '../util.ts';
 import { setReading, checkDates, rebaseProgress, readingJson, READ_STATUS, type ReadingRow } from './reading.ts';
-import { isDay, today } from '../day.ts';
+import { isDay, latestDay } from '../day.ts';
 import { openLoanFor, closeRequests } from './loans.ts';
 import { rereadsOf } from './rereads.ts';
 import { langOf, LANG_CODE } from '../lang.ts';
@@ -377,7 +377,7 @@ bookRoutes.post('/copies', async c => {
   if (!bookId || !getBook(bookId)) throw notFound('Buch');
   const f = copyFields(b);
   // Lesestatus gleich mit setzen (gehört zur Person, nicht zum Exemplar), optional mit Datum („gelesen am …“ schon beim Eintragen)
-  const day = (v: unknown) => (v === '' ? null : isDay(v) && v <= today() ? v : undefined);
+  const day = (v: unknown) => (v === '' ? null : isDay(v) && v <= latestDay() ? v : undefined);
   const status = b.readStatus === undefined ? undefined : oneOf(b.readStatus, READ_STATUS, 'unread');
   const patch = { status, startedAt: day(b.startedAt), finishedAt: day(b.finishedAt) };
   // vor dem Anlegen prüfen – sonst stünde das Exemplar trotz Fehlermeldung im Regal

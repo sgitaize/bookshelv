@@ -6,7 +6,7 @@ function client() {
   return async (method, url, body) => {
     // wie der echte Client: schreibende Anfragen immer als JSON
     const json = method !== 'GET';
-    const res = await fetch(base + url, { method, headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), cookie }, body: json ? JSON.stringify(body ?? {}) : undefined });
+    const res = await fetch(base + url, { method, headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), 'x-today': new Date().toISOString().slice(0, 10), cookie }, body: json ? JSON.stringify(body ?? {}) : undefined });
     const sc = res.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     let data = null; try { data = await res.json(); } catch {}
     return { status: res.status, data };
