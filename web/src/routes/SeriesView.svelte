@@ -12,10 +12,15 @@
   let one = $state<Series | null>(null);
   let all = $state<MySeries[] | null>(null);
 
+  // Die App bringt ihre Oberfläche mit und kann auf einen älteren Server treffen: dort fehlen Bände-Lücken und Zahlen
+  const fill = (r: Series): Series => ({
+    ...r, missing: r.missing ?? [], total: r.total ?? r.books.length,
+    read: r.read ?? r.books.filter(b => b.status === 'read').length, owned: r.owned ?? r.books.filter(b => b.owned).length
+  });
   $effect(() => {
     one = null; all = null;
-    if (name) api.get<Series>(`/series?name=${encodeURIComponent(name)}`).then(r => (one = r)).catch(toastError);
-    else api.get<MySeries[]>('/me/series').then(r => (all = r)).catch(toastError);
+    if (name) api.get<Series>(`/series?name=${encodeURIComponent(name)}`).then(r => (one = fill(r))).catch(toastError);
+    else api.get<MySeries[]>('/me/series').then(r => (all = r.map(s => ({ ...s, missing: s.missing ?? [] })))).catch(toastError);
   });
   const missingText = (m: number[]) => t('series.missing', { n: m.length, list: m.length > 5 ? `${m.slice(0, 5).join(', ')} …` : m.join(', ') });
   const fmtIdx = (n: number | null) => (n == null ? '–' : String(n).replace('.', ','));

@@ -9,7 +9,7 @@
  */
 import http from 'node:http';
 import https from 'node:https';
-import { URL } from 'node:url';
+import { URL, URLSearchParams } from 'node:url';
 
 const g = globalThis as Record<string, unknown>;
 if (typeof g.WebAssembly === 'undefined') {
@@ -17,7 +17,7 @@ if (typeof g.WebAssembly === 'undefined') {
 }
 
 type Init = {
-  method?: string; headers?: Record<string, string> | Headers | [string, string][]; body?: string | Uint8Array | ArrayBuffer | null;
+  method?: string; headers?: Record<string, string> | Headers | [string, string][]; body?: string | URLSearchParams | Uint8Array | ArrayBuffer | null;
   signal?: AbortSignal | null; redirect?: 'follow' | 'error' | 'manual';
 };
 
@@ -41,9 +41,11 @@ export async function nodeFetch(input: string | URL | Request, init: Init = {}):
   let url = new URL(String(input));
   let method = (init.method ?? 'GET').toUpperCase();
   let body: Buffer | null = init.body == null ? null
-    : typeof init.body === 'string' ? Buffer.from(init.body)
+    : typeof init.body === 'string' || init.body instanceof URLSearchParams ? Buffer.from(String(init.body))
     : Buffer.from(init.body instanceof ArrayBuffer ? new Uint8Array(init.body) : init.body);
   const headers = headerObject(init.headers);
+  // wie das echte fetch: Formularfelder ohne eigenen Typ als urlencoded kennzeichnen (Pushover)
+  if (init.body instanceof URLSearchParams) headers['content-type'] ??= 'application/x-www-form-urlencoded;charset=UTF-8';
   for (let hop = 0; hop < 10; hop++) {
     const res = await once(url, method, headers, body, init.signal ?? undefined);
     const status = res.statusCode ?? 0;

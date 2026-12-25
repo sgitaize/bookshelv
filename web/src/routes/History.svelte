@@ -32,7 +32,7 @@
       const r = await api.get<{ events: HistoryEvent[]; years: string[]; total: number; next: number | null }>(`/history?${params}${offset ? `&offset=${offset}` : ''}`);
       if (mine !== seq) return;
       events = offset ? [...(events ?? []), ...r.events] : r.events;
-      years = r.years; total = r.total; next = r.next;
+      years = r.years; total = r.total ?? r.events.length; next = r.next ?? null; // ältere Server liefern alles auf einmal
     } catch (e) { if (mine === seq) toastError(e); } finally { if (mine === seq) busy = false; }
   }
 

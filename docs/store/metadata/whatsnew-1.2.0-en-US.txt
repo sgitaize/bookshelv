@@ -1,0 +1,7 @@
+• New menu: Home, Shelf, Add, Reading, Friends – with tabs for loans, wishes, lists, stats and more
+• The home screen starts with the books you are reading
+• Tidier book page with equally sized actions
+• A mistaken tap no longer loses your reading dates, rereads have their own progress
+• Series show missing volumes
+• Long titles and names are no longer cut off
+• Many fixes for loans, import and history
