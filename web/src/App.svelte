@@ -102,7 +102,7 @@
 {#if session.me === undefined}
   <div class="boot"><div class="spinner"></div></div>
 {:else if session.me === null && LEGAL.includes(router.path)}
-  <main><Legal /></main>
+  <main class="bare"><Legal /></main>
 {:else if session.me === null}
   {#if invite}
     <Auth mode="register" inviteToken={invite.token} />
@@ -187,6 +187,8 @@
     margin: 0 auto;
     padding: 1.2rem 1.2rem calc(var(--nav-h) + 2.5rem + var(--nav-bottom));
   }
+  /* ohne Kopfleiste (abgemeldet): Abstand zur Dynamic Island selbst halten */
+  main.bare { padding-top: calc(1.2rem + env(safe-area-inset-top)); }
   @media (min-width: 1000px) { main { padding: 1.6rem 2rem 3rem; } }
   .toasts {
     position: fixed; z-index: 100; left: 50%; translate: -50% 0;

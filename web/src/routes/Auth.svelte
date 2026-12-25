@@ -51,15 +51,15 @@
 <main class="auth">
   <div class="hero">
     <div class="books" aria-hidden="true">
-      {#each [[38, '#e8a54b'], [52, '#c8553d'], [44, '#33777c'], [60, '#e9e4d8'], [36, '#5fb0b3'], [48, '#e8a54b'], [56, '#c8553d']] as [h, c], i}
+      {#each [[25, '#e8a54b'], [35, '#c8553d'], [29, '#33777c'], [40, '#e9e4d8'], [24, '#5fb0b3'], [32, '#e8a54b'], [37, '#c8553d']] as [h, c], i}
         <span style="height: {h}px; background: {c}; --i: {i}"></span>
       {/each}
     </div>
     <h1>bookshelv</h1>
-    <p class="muted">{t('auth.tagline')}</p>
+    {#if mode === 'login'}<p class="muted">{inApp() ? t('auth.signInAt', { host: publicHost() }) : t('auth.tagline')}</p>{/if}
   </div>
 
-  <form class="card stack" method="post" action={mode === 'login' ? '/login' : '/register'} onsubmit={submit}>
+  <form class="stack" method="post" action={mode === 'login' ? '/login' : '/register'} onsubmit={submit}>
     {#if mode === 'setup'}
       <h2>{t('auth.setup')}</h2>
       <p class="muted small">{t('auth.setupInfo')} <code>data/setup-token.txt</code>.</p>
@@ -80,8 +80,6 @@
         {#if invite.invitedBy}<p class="muted small">{t('auth.invitedBy', { n: invite.invitedBy })}</p>
         {:else}<p class="muted small">{t('auth.signupInfo', { host: publicHost() })}</p>{/if}
       {/if}
-    {:else}
-      <h2>{t('auth.signIn')}</h2>
     {/if}
 
     {#if mode !== 'register' || invite?.valid}
@@ -114,15 +112,13 @@
   </form>
 
   {#if inApp()}
-    <p class="center"><button class="ghost other" onclick={() => openAppPanel('switch')}>{t('auth.otherPlace', { host: publicHost() })}</button></p>
+    <p class="center"><button class="lang small" onclick={() => openAppPanel('switch')}>{t('auth.otherPlace')}</button></p>
   {:else}
-    <p class="center muted small getapp">{t('appx.get')}: <a href="https://github.com/sgitaize/bookshelv/releases/latest/download/bookshelv.apk">{t('appx.android')}</a> · <a href="https://apps.apple.com/de/app/bookshelv/id6823521958">{t('appx.ios')}</a></p>
+    <p class="center muted small getapp">{t('appx.get')}: <a href="https://github.com/sgitaize/bookshelv/releases/latest/download/bookshelv.apk">Android</a> · <a href="https://apps.apple.com/de/app/bookshelv/id6823521958">iPhone</a></p>
   {/if}
 
   <footer class="muted small">
-    <a href="https://github.com/sgitaize/bookshelv" target="_blank" rel="noopener">bookshelv</a> – {t('auth.footer')}
-    · <a href="https://simongutjahr.de" target="_blank" rel="noopener">Simon Gutjahr</a>
-    · <a href="/legal#impressum">{t('privacy.imprint')}</a> · <a href="/legal#datenschutz">{t('privacy.title')}</a>
+    <a href="/legal#impressum">{t('privacy.imprint')}</a> · <a href="/legal#datenschutz">{t('privacy.title')}</a>
     · <button class="lang" onclick={() => i18n.set(i18n.lang === 'de' ? 'en' : 'de')}>{i18n.lang === 'de' ? 'English' : 'Deutsch'}</button>
   </footer>
 </main>
@@ -133,14 +129,15 @@
     display: grid;
     align-content: center;
     justify-items: center;
-    gap: 2rem;
-    padding: 2rem 1.2rem;
+    gap: 1.6rem;
+    padding: calc(1.5rem + env(safe-area-inset-top)) 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
   }
   .hero { text-align: center; max-width: 420px; }
-  .hero h1 { font-size: 3rem; margin-bottom: 0.3rem; }
-  .books { display: flex; gap: 4px; justify-content: center; align-items: flex-end; height: 64px; margin-bottom: 1rem; }
+  .hero h1 { font-size: 2.2rem; margin: 0; }
+  .hero p { margin: 0.4rem 0 0; overflow-wrap: anywhere; }
+  .books { display: flex; gap: 3px; justify-content: center; align-items: flex-end; height: 42px; margin-bottom: 0.7rem; }
   .books span {
-    width: 14px;
+    width: 10px;
     border-radius: 2px 2px 1px 1px;
     box-shadow: inset -3px 0 0 rgb(0 0 0 / 0.18), inset 0 6px 0 rgb(255 255 255 / 0.12);
     animation: rise 0.6s cubic-bezier(.2,.9,.3,1.3) backwards;
@@ -148,13 +145,14 @@
   }
   .books span:nth-child(4) { rotate: 8deg; transform-origin: bottom left; }
   @keyframes rise { from { transform: translateY(30px); opacity: 0; } }
-  form { width: min(400px, 100%); }
+  form { width: min(360px, 100%); }
+  form .primary { min-height: 48px; margin-top: 0.3rem; }
   footer { text-align: center; }
-  .lang { padding: 0; border: none; background: none; color: var(--accent); font-size: inherit; font-weight: 500; }
+  .lang { padding: 0.6rem 0; border: none; background: none; color: var(--accent); font-size: inherit; font-weight: 500; }
   .lang:hover { background: none; text-decoration: underline; }
   .err { color: var(--danger); margin: 0; font-size: 0.9rem; }
   .center { text-align: center; margin: 0; }
   code { font-size: 0.85em; background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 5px; }
-  .other { white-space: normal; max-width: 100%; }
+  footer a, footer .lang { display: inline-block; padding: 0.6rem 0; color: inherit; font-weight: 400; }
   .getapp { max-width: 420px; }
 </style>

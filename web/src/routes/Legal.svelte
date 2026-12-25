@@ -156,6 +156,7 @@
         <p class="muted">Last updated: October 2026</p>
       {/if}
     </div>
+    <p class="muted small"><a href="https://github.com/sgitaize/bookshelv" target="_blank" rel="noopener">{de ? 'Quellcode auf GitHub' : 'Source code on GitHub'}</a> · <a href="https://simongutjahr.de" target="_blank" rel="noopener">Simon Gutjahr</a></p>
     <a class="back" href="/">← {session.me ? t('app.toShelf') : t('privacy.back')}</a>
   {/if}
 </section>
