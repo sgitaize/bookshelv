@@ -6,7 +6,7 @@
  */
 import { HTTPException } from 'hono/http-exception';
 import { db, tx } from '../db.ts';
-import { friendSql, isFriend } from '../friends.ts';
+import { friendSql, isBlocked, isFriend } from '../friends.ts';
 import { requireUser } from '../auth.ts';
 import { router, body, str, oneOf, idParam, notFound } from '../util.ts';
 import { bookBrief, getBook } from './books.ts';
@@ -179,7 +179,7 @@ listRoutes.post('/lists/:id/members', async c => {
   const raw = (await body(c)).userId;
   const userId = Number.isInteger(raw) ? raw as number : 0;
   if (!userId || userId === u.id) throw new HTTPException(400, { message: 'Ungültige Person' });
-  if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND disabled = 0').get(userId)) throw notFound('Konto');
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND disabled = 0').get(userId) || isBlocked(u.id, userId)) throw notFound('Konto');
   if (membersOf(l.id).length >= MAX_MEMBERS) throw new HTTPException(400, { message: `Höchstens ${MAX_MEMBERS} Mitglieder` });
   const r = db.prepare('INSERT OR IGNORE INTO list_members (list_id, user_id) VALUES (?, ?)').run(l.id, userId);
   if (r.changes) notify(userId, 'list_shared', u.id, null, l.id);

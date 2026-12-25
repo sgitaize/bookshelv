@@ -4,7 +4,7 @@
  */
 import { HTTPException } from 'hono/http-exception';
 import { db, tx } from '../db.ts';
-import { friendSql } from '../friends.ts';
+import { friendSql, isBlocked } from '../friends.ts';
 import { requireUser, type User } from '../auth.ts';
 import { router, body, str, int, idParam, notFound } from '../util.ts';
 import { bookBrief } from './books.ts';
@@ -105,7 +105,7 @@ loanRoutes.post('/copies/:id/loans', async c => {
   if (handle) remote = await resolveHandle(handle);
   if (!borrowerId && !borrowerName && !remote) throw new HTTPException(400, { message: 'An wen? Person auswählen oder Namen eingeben' });
   if (borrowerId === u.id) throw new HTTPException(400, { message: 'An dich selbst kannst du nicht verleihen' });
-  if (borrowerId && !db.prepare('SELECT 1 FROM users WHERE id = ? AND disabled = 0').get(borrowerId)) throw notFound('Konto');
+  if (borrowerId && (!db.prepare('SELECT 1 FROM users WHERE id = ? AND disabled = 0').get(borrowerId) || isBlocked(u.id, borrowerId))) throw notFound('Konto');
   const lentAt = date(b.lentAt, today())!;
   const dueAt = date(b.dueAt, null);
   if (dueAt && dueAt < lentAt) throw new HTTPException(400, { message: 'Rückgabe kann nicht vor dem Verleihdatum liegen' });

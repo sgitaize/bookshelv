@@ -73,6 +73,10 @@ moderationRoutes.post('/users/:id/block', c => {
     unfriend(u.id, id);
     db.prepare('DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)').run(u.id, id, id, u.id);
     db.prepare("DELETE FROM notifications WHERE user_id = ? AND actor_id = ? AND type != 'report_new'").run(u.id, id);
+    // gemeinsame Listen und offene Leihanfragen zwischen beiden enden (laufende Verleihe bleiben – das Buch ist ja noch unterwegs)
+    const leave = db.prepare('DELETE FROM list_members WHERE user_id = ? AND list_id IN (SELECT id FROM lists WHERE user_id = ?)');
+    const cancel = db.prepare("UPDATE loan_requests SET status = 'cancelled', decided_at = datetime('now') WHERE status = 'pending' AND requester_id = ? AND copy_id IN (SELECT id FROM copies WHERE owner_id = ?)");
+    for (const [a, b] of [[u.id, id], [id, u.id]]) { leave.run(a, b); cancel.run(a, b); }
   });
   return c.json({ blocked: true });
 });

@@ -5,7 +5,7 @@ import { db, tx } from '../db.ts';
 import { config } from '../config.ts';
 import {
   hashPassword, verifyPassword, validateCredentials, startSession, endSession, requireUser,
-  checkLoginThrottle, recordLoginFailure, clearLoginFailures, randomToken, type User
+  countLoginAttempt, randomToken, type User
 } from '../auth.ts';
 import { router, body, str, idParam, notFound } from '../util.ts';
 import { anonymizeBorrower } from './loans.ts';
@@ -82,16 +82,12 @@ authRoutes.post('/setup', async c => {
 authRoutes.post('/login', async c => {
   const b = await body(c);
   const ip = c.req.header('x-forwarded-for')?.split(',')[0] ?? 'local';
-  const key = `${ip}|${String(b.username).toLowerCase()}`;
-  checkLoginThrottle(key);
+  const succeeded = countLoginAttempt(ip, String(b.username));
   const row = db.prepare('SELECT id, pw_hash, disabled FROM users WHERE username = ?').get(String(b.username ?? '')) as
     { id: number; pw_hash: string; disabled: number } | undefined;
   const ok = row && !row.disabled && typeof b.password === 'string' && await verifyPassword(b.password, row.pw_hash);
-  if (!ok) {
-    recordLoginFailure(key);
-    throw new HTTPException(401, { message: 'Anmeldename oder Passwort falsch' });
-  }
-  clearLoginFailures(key);
+  if (!ok) throw new HTTPException(401, { message: 'Anmeldename oder Passwort falsch' });
+  succeeded();
   startSession(c, row.id);
   return c.json({ ok: true });
 });

@@ -51,17 +51,20 @@ export function periodRange(period: string): { from: string; to: string; year: s
   return null;
 }
 
-function statsFor(userId: number, period: string | null) {
+/** own = eigene Statistik; andere sehen Sterne, Stimmung und Tempo aus privaten Bewertungen nicht (die Lektüre selbst zählt mit) */
+function statsFor(userId: number, period: string | null, own: boolean) {
+  const shown = own ? '' : "AND rv.visibility != 'private'";
   const range = period ? periodRange(period) : null;
   const year = period && /^\d{4}$/.test(period) ? period : null;
   // jede beendete Lektüre ist eine Zeile: die erste (user_books, Bewertung aus der Review) und jede weitere (rereads, eigene Bewertung)
   const rows = db.prepare(`
     WITH readings AS (
       SELECT ub.book_id, ub.started_at, ub.finished_at, rv.rating, 0 AS reread FROM user_books ub
-      LEFT JOIN reviews rv ON rv.book_id = ub.book_id AND rv.user_id = ub.user_id
+      LEFT JOIN reviews rv ON rv.book_id = ub.book_id AND rv.user_id = ub.user_id ${shown}
       WHERE ub.user_id = :u AND ub.status = 'read' AND ub.finished_at IS NOT NULL
       UNION ALL
-      SELECT book_id, started_at, finished_at, rating, 1 FROM rereads WHERE user_id = :u AND finished_at IS NOT NULL
+      SELECT book_id, started_at, finished_at, ${own ? 'rating' : "CASE WHEN EXISTS (SELECT 1 FROM reviews p WHERE p.book_id = rereads.book_id AND p.user_id = :u AND p.visibility = 'private') THEN NULL ELSE rating END"}, 1
+      FROM rereads WHERE user_id = :u AND finished_at IS NOT NULL
     )
     SELECT b.id AS bookId, b.title, b.subtitle, b.authors, b.year, b.pages, b.cover, b.isbn13, b.subjects, b.language,
            r.started_at, r.finished_at, r.rating, r.reread, rv.moods, rv.pace,
@@ -69,7 +72,7 @@ function statsFor(userId: number, period: string | null) {
            (SELECT group_concat(DISTINCT format) FROM copies WHERE book_id = b.id AND owner_id = :u) AS formats,
            (SELECT MAX(duration_min) FROM copies WHERE book_id = b.id AND owner_id = :u AND format = 'audio') AS minutes
     FROM readings r JOIN books b ON b.id = r.book_id
-    LEFT JOIN reviews rv ON rv.book_id = b.id AND rv.user_id = :u
+    LEFT JOIN reviews rv ON rv.book_id = b.id AND rv.user_id = :u ${shown}
     ${range ? 'WHERE r.finished_at >= :from AND r.finished_at < :to' : ''}
     ORDER BY r.finished_at, r.reread
   `).all(range ? { u: userId, from: range.from, to: range.to } : { u: userId }) as Row[];
@@ -251,7 +254,7 @@ statsRoutes.get('/stats', c => {
   // ?period=2026|2026-Q3|2026-09|2026-01-15..2026-03-20, ?year=2026 wie bisher
   const y = c.req.query('period') ?? c.req.query('year');
   if (y && !periodRange(y)) throw new HTTPException(400, { message: 'Ungültiger Zeitraum' });
-  return c.json({ years: yearsOf(u.id), months: monthsOf(u.id), ...statsFor(u.id, y ?? null), library: { languages: libraryLanguages(u.id) },
+  return c.json({ years: yearsOf(u.id), months: monthsOf(u.id), ...statsFor(u.id, y ?? null, true), library: { languages: libraryLanguages(u.id) },
     goal: y && /^\d{4}$/.test(y) ? goalOf(u.id, Number(y)) : null, user: { displayName: u.display_name, username: u.username } });
 });
 
@@ -266,5 +269,5 @@ statsRoutes.get('/users/:id/stats', c => {
   // ?period=2026|2026-Q3|2026-09|2026-01-15..2026-03-20, ?year=2026 wie bisher
   const y = c.req.query('period') ?? c.req.query('year');
   if (y && !periodRange(y)) throw new HTTPException(400, { message: 'Ungültiger Zeitraum' });
-  return c.json({ years: yearsOf(id), ...statsFor(id, y ?? null), user: { displayName: owner.display_name, username: owner.username } });
+  return c.json({ years: yearsOf(id), ...statsFor(id, y ?? null, id === u.id), user: { displayName: owner.display_name, username: owner.username } });
 });

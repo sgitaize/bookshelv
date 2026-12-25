@@ -109,21 +109,28 @@ export function requireAdmin(c: Context): User {
   return user;
 }
 
-/** Einfache Bremse gegen Passwort-Raten (pro Prozess; reicht für einen Freundeskreis). */
-const failures = new Map<string, { count: number; until: number }>();
-export function checkLoginThrottle(key: string) {
-  const f = failures.get(key);
-  if (f && f.count >= 5 && f.until > Date.now())
+/**
+ * Einfache Bremse gegen Passwort-Raten (pro Prozess; reicht für einen Freundeskreis): je Adresse und Konto 5 Versuche,
+ * je Konto über alle Adressen 30 (die Adresse lässt sich fälschen), jeweils bis 5 Minuten nach dem letzten Fehlversuch.
+ * Gezählt wird vor der Passwortprüfung – sonst rutschen gleichzeitige Versuche durch.
+ */
+const WINDOW = 5 * 60_000;
+const attempts = new Map<string, { count: number; until: number }>();
+/** Versuch anmelden; zurück kommt, was bei richtigem Passwort aufzurufen ist */
+export function countLoginAttempt(ip: string, username: string): () => void {
+  const now = Date.now(), name = username.toLowerCase();
+  if (attempts.size > 5000) for (const [k, a] of attempts) if (a.until <= now) attempts.delete(k);
+  const keys = [[`${ip}|${name}`, 5], [`|${name}`, 30]] as const;
+  const cur = keys.map(([k]) => { const a = attempts.get(k); return a && a.until > now ? a.count : 0; });
+  if (keys.some(([, max], i) => cur[i] >= max))
     throw new HTTPException(429, { message: 'Zu viele Fehlversuche – bitte in ein paar Minuten erneut versuchen' });
-}
-export function recordLoginFailure(key: string) {
-  const f = failures.get(key) ?? { count: 0, until: 0 };
-  f.count++;
-  f.until = Date.now() + 5 * 60_000;
-  failures.set(key, f);
-}
-export function clearLoginFailures(key: string) {
-  failures.delete(key);
+  keys.forEach(([k], i) => attempts.set(k, { count: cur[i] + 1, until: now + WINDOW }));
+  return () => {
+    attempts.delete(keys[0][0]);
+    // je Konto nur den eigenen Versuch zurücknehmen: eine richtige Anmeldung setzt fremdes Raten nicht zurück
+    const a = attempts.get(keys[1][0]);
+    if (a && --a.count <= 0) attempts.delete(keys[1][0]);
+  };
 }
 
 export function purgeExpiredSessions() {
