@@ -16,11 +16,14 @@
 
   let items = $state<ShelfItem[] | null>(null);
   let ownerName = $state('');
-  let q = $state('');
+  let q = $state(router.query.get('q') ?? '');
   type Filter = 'all' | 'print' | 'ebook' | 'audio' | 'unread' | 'reading' | 'read' | 'lent' | 'edges' | 'favorite' | 'unsure' | 'archive' | 'sold' | `lang:${string}`;
   let archived = $state<ShelfItem[] | null>(null);
   let filter = $state<Filter>((router.query.get('filter') as Filter) ?? 'all');
-  let sort = $state<'added' | 'title' | 'author'>('added');
+  const SORTS = ['added', 'title', 'author'] as const;
+  let sort = $state<(typeof SORTS)[number]>(SORTS.find(s => s === router.query.get('sort')) ?? 'added');
+  // Filter, Suche und Sortierung stehen in der Adresse: nach einem Blick ins Buch ist alles wie vorher
+  $effect(() => router.remember({ filter: filter === 'all' ? '' : filter, q: q.trim(), sort: sort === 'added' ? '' : sort }));
 
   const own = $derived(!userId || userId === session.me?.id);
 
@@ -162,7 +165,7 @@
     <div>
       <h1>{own ? t('shelf.mine') : t('shelf.of', { name: ownerName })}</h1>
       <div class="meta">
-        {#if items}<p class="muted">{tn('n.books', bookCount)}{#if shown.length !== bookCount} · {t('shelf.shown', { n: shown.length })}{/if}</p>{/if}
+        {#if items}<p class="muted">{tn('n.books', bookCount)}{#if shown.length !== bookCount}{' '}· {t('shelf.shown', { n: shown.length })}{/if}</p>{/if}
         {#if own}<a href="/history" class="histlink small">{t('hist.title')} →</a>{/if}
       </div>
     </div>

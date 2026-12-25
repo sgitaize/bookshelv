@@ -45,7 +45,7 @@
   <p class="line">
     <Icon name="library" size={15} />
     <a href={seriesHref(book.series)}>{book.seriesIndex != null ? t('series.volumeOf', { n: fmtIdx(book.seriesIndex), name: book.series }) : book.series}</a>
-    {#if series && series.books.length > 1}<span class="muted small">({t('series.known', { n: series.books.length })})</span>{/if}
+    {#if series && series.total > 1}<span class="muted small">({t('series.known', { n: series.total })})</span>{/if}
     <button class="icon ghost tiny" onclick={edit} aria-label={t('series.edit')}><Icon name="edit" size={14} /></button>
   </p>
   {#if next}
@@ -66,8 +66,7 @@
 <style>
   .line { margin: 0.3rem 0; line-height: 1.8; }
   .line :global(svg), .line button { vertical-align: middle; }
-  .line a { font-weight: 600; overflow-wrap: anywhere; }
-  .line .muted { white-space: nowrap; }
+  .line a { font-weight: 600; overflow-wrap: anywhere; hyphens: auto; }
   .tiny { padding: 0.2rem; }
   .edit { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0; }
   .edit input { flex: 1 1 12rem; min-width: 0; }
@@ -75,7 +74,7 @@
   .next { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; margin: 0.5rem 0; color: var(--text); }
   .next:hover { text-decoration: none; }
   .next .grow { display: grid; gap: 0.1rem; min-width: 0; flex: 1; }
-  .next strong { overflow-wrap: anywhere; }
+  .next strong { overflow-wrap: anywhere; hyphens: auto; }
   .kicker { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
   .add { justify-self: start; align-self: flex-start; margin: 0.3rem 0; }
 </style>

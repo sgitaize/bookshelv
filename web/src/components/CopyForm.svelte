@@ -3,6 +3,8 @@
   import { toastError } from '../lib/state.svelte.ts';
   import { t, tn, i18n, fmtDate } from '../lib/i18n.svelte.ts';
 
+  import { today } from '../lib/day.ts';
+
   let { value = $bindable(), showStatus = true }: { value: CopyValues; showStatus?: boolean } = $props();
 
   let stores = $state<Store[]>([]);
@@ -112,7 +114,7 @@
     <!-- „gelesen am“ gleich beim Eintragen; leer = Datum unbekannt -->
     {#if value.finishedAt !== ''}
       <label class="field readon"><span>{t('dates.finishedOn')}</span>
-        <input type="date" value={value.finishedAt ?? new Date().toISOString().slice(0, 10)} max={new Date().toISOString().slice(0, 10)}
+        <input type="date" value={value.finishedAt ?? today()} max={today()}
           oninput={e => (value.finishedAt = (e.target as HTMLInputElement).value || '')} />
       </label>
     {/if}

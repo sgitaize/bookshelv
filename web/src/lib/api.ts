@@ -1,5 +1,6 @@
-import { t, i18n } from './i18n.svelte.ts';
+import { t, i18n, fmtDate } from './i18n.svelte.ts';
 import { publicOrigin } from './app.svelte.ts';
+import { today } from './day.ts';
 import { net, isNetworkError, QUEUEABLE, QueuedError, queueWrite, cacheGet, cachedGet } from './offline.svelte.ts';
 
 export class ApiError extends Error {
@@ -39,7 +40,7 @@ async function send<T>(method: string, url: string, body?: unknown): Promise<T> 
   const json = method !== 'GET';
   const res = await fetch(`/api${url}`, {
     method,
-    headers: { 'x-lang': i18n.lang, ...(json ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { 'x-lang': i18n.lang, 'x-today': today(), ...(json ? { 'Content-Type': 'application/json' } : {}) },
     body: json ? JSON.stringify(body ?? {}) : undefined,
     credentials: 'same-origin'
   });
@@ -70,8 +71,8 @@ export type Book = {
 };
 
 export type SeriesBook = BookBrief & { index: number | null; status: ReadStatus; owned: boolean; friends: number };
-export type Series = { name: string; books: SeriesBook[]; next: SeriesBook | null };
-export type MySeries = { name: string; total: number; read: number; owned: number; next: SeriesBook | null; covers: { id: number; title: string; coverUrl: string | null; status: ReadStatus }[] };
+export type Series = { name: string; books: SeriesBook[]; next: SeriesBook | null; missing: number[]; total: number; read: number; owned: number };
+export type MySeries = { name: string; missing: number[]; total: number; read: number; owned: number; next: SeriesBook | null; covers: { id: number; title: string; coverUrl: string | null; status: ReadStatus }[] };
 export const seriesHref = (name: string) => `/series?name=${encodeURIComponent(name)}`;
 
 export type Format = 'print' | 'ebook' | 'audio';
@@ -99,8 +100,9 @@ export type ArchivedCopy = { id: number; format: Format; binding: Binding | null
 
 export type Reading = { status: ReadStatus; progress: number | null; startedAt: string | null; finishedAt: string | null; favorite: boolean };
 /** weitere Lektüre (die erste ist Reading); ohne finishedAt = liest gerade wieder */
-export type Reread = { id: number; startedAt: string | null; finishedAt: string | null; rating: number | null };
-export type ReadingItem = { book: BookBrief; status: ReadStatus; progress: number | null; startedAt: string | null; finishedAt: string | null };
+export type Reread = { id: number; startedAt: string | null; finishedAt: string | null; rating: number | null; progress?: number | null };
+/** rereadId: läuft gerade zum wiederholten Mal, Fortschritt gehört zu dieser Lektüre */
+export type ReadingItem = { book: BookBrief; status: ReadStatus; progress: number | null; startedAt: string | null; finishedAt: string | null; rereadId?: number | null };
 
 export type Home = {
   reading: ReadingItem[]; recentlyRead: ReadingItem[]; toRead: ShelfItem[]; toReadCount: number; recentlyAdded: ShelfItem[];
@@ -149,6 +151,11 @@ export const fmtRating = (r: number) => r.toLocaleString(i18n.locale, { maximumF
 
 /** SQLite-Zeitstempel (UTC ohne Zone) → relative deutsche Angabe */
 export function ago(ts: string): string {
+  // nur ein Tag, keine Uhrzeit (Lesedaten)
+  if (ts.length === 10) {
+    const n = Math.round((Date.parse(today()) - Date.parse(ts)) / 86400_000);
+    return n === 0 ? t('ago.today') : n === 1 ? t('ago.yesterday') : n > 1 && n < 7 ? t('ago.days', { n }) : fmtDate(ts);
+  }
   const d = new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z');
   const s = (Date.now() - d.getTime()) / 1000;
   if (s < 60) return t('ago.now');
@@ -191,10 +198,10 @@ export type LoanRequest = {
   loanId: number | null; lentOut: boolean; owner: { id: number; displayName: string }; requester: { id: number; displayName: string };
   copy: { format: Format; binding: Binding | null }; book: BookBrief;
 };
-export type Loans = { lent: Loan[]; borrowed: Loan[]; history: Loan[]; requests: { incoming: LoanRequest[]; outgoing: LoanRequest[] } };
+export type Loans = { lent: Loan[]; borrowed: Loan[]; history: Loan[]; requests: { incoming: LoanRequest[]; outgoing: LoanRequest[] }; names?: string[] };
 
 export type NotificationItem = {
-  id: number; type: 'loan_new' | 'loan_returned' | 'comment' | 'invite_accepted' | 'loan_due' | 'loan_overdue' | 'wish_available' | 'import_done' | 'list_shared' | 'loan_request' | 'loan_declined' | 'buddy_invite' | 'buddy_post' | 'author_new' | 'friend_request' | 'friend_accepted' | 'report_new'; refId: number | null; createdAt: string; read: boolean;
+  id: number; type: 'loan_new' | 'loan_returned' | 'comment' | 'comment_reply' | 'invite_accepted' | 'loan_due' | 'loan_overdue' | 'wish_available' | 'import_done' | 'list_shared' | 'loan_request' | 'loan_declined' | 'buddy_invite' | 'buddy_post' | 'author_new' | 'friend_request' | 'friend_accepted' | 'report_new'; refId: number | null; createdAt: string; read: boolean;
   actor: { id: number | null; displayName: string; avatarUrl: string | null } | null; book: BookBrief | null; list: { id: number; name: string } | null;
   release?: { title: string; isbn13: string | null } | null;
 };
@@ -203,17 +210,17 @@ export type AuthorRelease = { id: number; title: string; isbn13: string | null; 
 export type AuthorsPage = { follows: { name: string; checkedAt: string | null; releases: AuthorRelease[] }[]; suggestions: { name: string; n: number }[] };
 export type FeedItem = {
   type: 'added' | 'started' | 'finished' | 'dnf' | 'reviewed' | 'listed'; ts: string; rating: number | null; reviewId: number | null; text: string | null; spoiler: boolean;
-  list: { id: number; name: string } | null; format: Format | null;
+  list: { id: number; name: string } | null; format: Format | null; again?: boolean;
   user: { id: number; displayName: string; avatarUrl: string | null }; book: BookBrief;
 };
 
 export type HistoryType = 'added' | 'removed' | 'started' | 'finished' | 'dnf' | 'reviewed' | 'lent' | 'got_back' | 'borrowed' | 'gave_back';
 export const HISTORY_TYPES: HistoryType[] = ['added', 'started', 'finished', 'dnf', 'reviewed', 'lent', 'got_back', 'borrowed', 'gave_back', 'removed'];
 export const LOAN_TYPES: HistoryType[] = ['lent', 'got_back', 'borrowed', 'gave_back'];
-export type HistoryEvent = { type: HistoryType; date: string; person: string | null; rating: number | null; dueAt: string | null; reason?: RemoveReason | null; book: BookBrief };
+export type HistoryEvent = { type: HistoryType; date: string; person: string | null; rating: number | null; dueAt: string | null; reason?: RemoveReason | null; again?: boolean; book: BookBrief };
 
 export type SearchHit = {
-  isbn13: string; title: string; subtitle: string | null; authors: string[]; publisher: string | null;
+  isbn13: string | null; title: string; subtitle: string | null; authors: string[]; publisher: string | null;
   year: number | null; bookId: number | null; coverUrl: string | null;
   /** wer im Freundeskreis das Buch hat */
   owners?: { id: number; displayName: string }[];
@@ -249,7 +256,7 @@ export const inviteUrl = (token: string) => `${publicOrigin()}/invite/${token}`;
 export type StatGroup<N extends string = string> = { name: N; n: number; ids: number[] };
 export type Stats = {
   years: string[]; months?: string[]; year: string | null; period?: string | null; order?: number[]; user: { displayName: string; username: string }; goal?: Goal | null;
-  totals: { books: number; pages: number; minutes?: number; avgPages: number | null; avgRating: number | null; avgDays: number | null; rated: number; rereads?: number; withMood: number; dnf: number };
+  totals: { books: number; pages: number; minutes?: number; avgPages: number | null; avgRating: number | null; avgDays: number | null; rated: number; rereads?: number; withMood: number; dnf: number; undated?: number };
   perMonth: { month: number; books: number; pages: number; ids: number[]; mood: number | null }[]; perYear: StatGroup[];
   ratings: { rating: number; n: number; ids: number[] }[]; genres: StatGroup[]; authors: StatGroup[];
   formats: StatGroup<'print' | 'ebook' | 'audio' | 'none'>[]; languages: StatGroup[]; pageBuckets: StatGroup[];
@@ -261,12 +268,12 @@ export type Stats = {
 export type ListVisibility = 'private' | 'instance';
 export type ReadingListSummary = { id: number; name: string; description: string | null; visibility: ListVisibility; updatedAt: string; count: number; preview: BookBrief[];
   shared: boolean; owner: { id: number; displayName: string } | null };
-export type ListMember = { id: number; displayName: string; username: string; avatarUrl: string | null };
+export type ListMember = { id: number; displayName: string; username: string; avatarUrl: string | null; relation?: Relation };
 
-export type BuddyMember = { id: number; displayName: string; avatarUrl: string | null; owner: boolean; position: number };
+export type BuddyMember = { id: number; displayName: string; avatarUrl: string | null; owner: boolean; invited?: boolean; position: number };
 export type BuddyRead = {
   id: number; note: string | null; endsAt: string | null; createdAt: string; mine: boolean; book: BookBrief;
-  members: BuddyMember[]; myPosition: number; posts?: number; unseen?: number;
+  members: BuddyMember[]; myPosition: number; posts?: number; unseen?: number; invited?: boolean;
 };
 export type BuddyPost = {
   id: number; position: number; page: number | null; createdAt: string; locked: boolean; text: string | null; mine: boolean;

@@ -36,7 +36,7 @@
   {:else}
     <div class="ls">
       {#each mine as l (l.id)}
-        <label class="row check"><input type="checkbox" checked={l.has} onchange={() => toggle(l)} /> {l.name}{#if l.ownerName} <span class="muted small">· {t('list.byOwner', { name: l.ownerName })}</span>{:else if l.visibility === 'private'} <span class="muted small">· {t('vis.private')}</span>{/if}</label>
+        <label class="row check"><input type="checkbox" checked={l.has} onchange={() => toggle(l)} /> {l.name}{#if l.ownerName}{' '}<span class="muted small">· {t('list.byOwner', { name: l.ownerName })}</span>{:else if l.visibility === 'private'}{' '}<span class="muted small">· {t('vis.private')}</span>{/if}</label>
       {/each}
     </div>
     <form class="row newl" onsubmit={create}>

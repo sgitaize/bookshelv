@@ -5,6 +5,7 @@
   import Cover from '../components/Cover.svelte';
   import Icon from '../components/Icon.svelte';
   import ListSheet from '../components/ListSheet.svelte';
+  import Loading from '../components/Loading.svelte';
 
   // ohne userId: eigene Wunschliste; sonst die eines Freundes (Geschenkideen)
   let { userId }: { userId?: number } = $props();
@@ -33,7 +34,7 @@
   <h1>{own ? t('wish.title') : t('wish.of', { name: ownerName })}</h1>
   {#if own}<p class="muted">{t('wish.info')}</p>{/if}
   {#if items === null}
-    <div class="spinner"></div>
+    <Loading />
   {:else if !items.length}
     <div class="empty">
       <p>{own ? t('wish.empty') : t('wish.emptyOther')}</p>

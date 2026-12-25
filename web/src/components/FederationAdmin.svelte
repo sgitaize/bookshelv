@@ -56,7 +56,7 @@
     <form class="stack self" onsubmit={saveSelf}>
       <div class="row">
         <label class="field grow"><span>{t('fed.name')}</span><input bind:value={name} maxlength="80" /></label>
-        <label class="field grow"><span>{t('fed.url')}{#if data.urlFromEnv} ({t('fed.urlEnv')}){/if}</span>
+        <label class="field grow"><span>{t('fed.url')}{#if data.urlFromEnv}{' '}({t('fed.urlEnv')}){/if}</span>
           <input bind:value={url} disabled={data.urlFromEnv} />
         </label>
       </div>
@@ -74,7 +74,7 @@
           <strong>{i.name ?? i.url}</strong> <span class="muted small">{i.url}</span>
           <div class="small">
             <span class="chip" class:accent={i.status === 'linked'}>{t(`fed.${i.status}` as Key)}</span>
-            {#if i.status === 'linked'}<span class="muted"> · {fmtDate(i.linkedAt)} · {t('fed.stats', { r: i.reviews, q: i.queued })}</span>{/if}
+            {#if i.status === 'linked'}<span class="muted">{' '}· {fmtDate(i.linkedAt)} · {t('fed.stats', { r: i.reviews, q: i.queued })}</span>{/if}
           </div>
         </div>
         {#if i.status === 'pending_in'}<button class="small primary" onclick={() => accept(i)}>{t('fed.accept')}</button>{/if}

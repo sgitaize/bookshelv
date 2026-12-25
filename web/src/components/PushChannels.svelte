@@ -108,6 +108,6 @@
   .chan p { margin: 0; }
   .row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
   .grow { flex: 1 1 12rem; min-width: 0; }
-  code { font-size: 0.8rem; overflow-wrap: anywhere; background: var(--surface-2); padding: 0.2rem 0.4rem; border-radius: 6px; }
+  code { font-size: 0.8rem; overflow-wrap: anywhere; hyphens: auto; background: var(--surface-2); padding: 0.2rem 0.4rem; border-radius: 6px; }
   .test { justify-self: start; }
 </style>

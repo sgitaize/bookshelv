@@ -66,13 +66,13 @@
   --surface-3: #e3e7e7;
   --line: #e2e5e5;
   --text: #2b2d2e;
-  --muted: #6f7778;
-  --accent: #33777c;
-  --accent-2: #2a6468;
+  --muted: #596162;
+  --accent: #2b6d72;
+  --accent-2: #225a5e;
   --accent-soft: #e3f0f0;
   --accent-ink: #ffffff;
   --danger: #c8443a;
-  --ok: #4a9a62;
+  --ok: #2f7747;
   --shadow: 0 1px 2px rgb(20 40 40 / 0.06), 0 6px 20px rgb(20 40 40 / 0.07);
   --cover-shadow: 0 2px 4px rgb(0 0 0 / 0.12), 0 8px 16px rgb(0 0 0 / 0.12);
   --glass: rgb(255 255 255 / 0.88);
@@ -88,14 +88,14 @@
   --surface-3: #dfd2b2;
   --line: #d8c9a5;
   --text: #2a2620;
-  --muted: #74695a;
+  --muted: #5f5547;
   --accent: #9c2f24;
   --accent-2: #7d241b;
   --accent-soft: #f1dcd2;
   --accent-ink: #fffaf0;
   --star: #c98a1b;
   --danger: #b0352a;
-  --ok: #4d7f3f;
+  --ok: #3f6b33;
   --progress: #6b8f4e;
   --shadow: 0 1px 2px rgb(60 45 20 / 0.08), 0 6px 18px rgb(60 45 20 / 0.08);
   --cover-shadow: 0 2px 4px rgb(60 40 10 / 0.18), 0 8px 16px rgb(60 40 10 / 0.16);
@@ -132,7 +132,7 @@
   --surface-3: #2d3d32;
   --line: #29372e;
   --text: #e6ece6;
-  --muted: #94a498;
+  --muted: #9bab9f;
   --accent: #93c283;
   --accent-2: #acd69e;
   --accent-soft: #213326;
@@ -151,13 +151,13 @@
   --surface-3: #ecd6d8;
   --line: #ead7d9;
   --text: #3a2a2e;
-  --muted: #86707a;
+  --muted: #6a5560;
   --accent: #a3405f;
   --accent-2: #87334e;
   --accent-soft: #f6dde5;
   --accent-ink: #ffffff;
   --danger: #c23b3b;
-  --ok: #4a8f62;
+  --ok: #2f7748;
   --progress: #c46a86;
   --shadow: 0 1px 2px rgb(60 20 30 / 0.06), 0 6px 20px rgb(60 20 30 / 0.07);
   --cover-shadow: 0 2px 4px rgb(0 0 0 / 0.12), 0 8px 16px rgb(0 0 0 / 0.12);
@@ -188,6 +188,9 @@ html.native { touch-action: pan-x pan-y; }
 html.native body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.native :is(input, textarea, select, [contenteditable]) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html.native img { -webkit-user-drag: none; }
+
+/* lange Wörter an Silben trennen statt irgendwo */
+h1, h2, h3, strong, .title { hyphens: auto; }
 
 h1, h2, h3 {
   font-family: var(--font-head);
@@ -239,6 +242,12 @@ button.dark, .btn.dark { background: var(--text); color: var(--bg); border-color
 button.ghost { background: transparent; }
 button.danger { color: var(--danger); }
 button.icon { padding: 0.55em; border-radius: 50%; }
+/* Finger: Tippflächen mindestens 44 px hoch, Symbolknöpfe auch so breit */
+@media (pointer: coarse) {
+  button, .btn { min-height: 44px; }
+  button.icon { min-width: 44px; }
+  .segmented button { min-height: 38px; }
+}
 
 input, textarea, select {
   font: inherit;
@@ -271,16 +280,18 @@ label.field > span { font-weight: 500; }
   padding: 1.2rem;
 }
 
-.stack { display: grid; gap: 1rem; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .spread { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
 /* Umschalter mit Pillen (Format, Bindung, Lesestatus) */
 .segmented {
   display: inline-flex;
+  justify-self: start;
   max-width: 100%;
   padding: 3px;
-  border-radius: 999px;
+  /* kein voller Kreisbogen: passt nicht alles in eine Zeile, bleibt es ein sauberer Block */
+  border-radius: 14px;
   background: var(--surface-2);
   border: 1px solid var(--line);
   gap: 2px;
@@ -288,7 +299,7 @@ label.field > span { font-weight: 500; }
 }
 .segmented button { border: none; background: transparent; padding: 0.45em 0.95em; font-size: 0.9rem; }
 .segmented button.active { background: var(--accent); color: var(--accent-ink); }
-.segmented button { border-radius: 999px; }
+.segmented button { border-radius: 11px; flex: 1 0 auto; }
 
 .chip {
   display: inline-flex;

@@ -10,6 +10,7 @@
   import Sheet from '../components/Sheet.svelte';
   import Icon from '../components/Icon.svelte';
   import BookPicker from '../components/BookPicker.svelte';
+  import Loading from '../components/Loading.svelte';
 
   let { id }: { id: number } = $props();
   let l = $state<ReadingList | null>(null);
@@ -57,7 +58,7 @@
     sharing = true;
     if (!people.length) people = await api.get<ListMember[]>('/users').catch(e => (toastError(e), []));
   }
-  const candidates = $derived(people.filter(p => p.id !== session.me?.id && !l?.members.some(m => m.id === p.id)));
+  const candidates = $derived(people.filter(p => p.relation === 'friend' && !l?.members.some(m => m.id === p.id)));
   async function addMember() {
     if (!pick) return;
     try { const r = await api.post<{ members: ListMember[] }>(`/lists/${id}/members`, { userId: Number(pick) }); l!.members = r.members; pick = ''; toast(t('list.memberAdded')); }
@@ -88,14 +89,14 @@
 </script>
 
 {#if !l}
-  <div class="spinner"></div>
+  <Loading />
 {:else}
   <section class="stack">
     <div class="spread">
       <div class="head">
         <h1>{l.name}</h1>
         <p class="muted small">
-          {#if !l.mine}<a href="/people/{l.owner.id}">{l.owner.displayName}</a> · {/if}{tn('list.books', l.items.length)}{#if !isLocal()} · {l.visibility === 'private' ? t('vis.private') : t('list.visPublic')}{/if} · {t('list.updated', { d: fmtDate(l.updatedAt) })}
+          {#if !l.mine}<a href="/people/{l.owner.id}">{l.owner.displayName}</a> ·{' '}{/if}{tn('list.books', l.items.length)}{#if !isLocal()}{' '}· {l.visibility === 'private' ? t('vis.private') : t('list.visPublic')}{/if} · {t('list.updated', { d: fmtDate(l.updatedAt) })}
         </p>
       </div>
       <div class="row">
@@ -169,7 +170,7 @@
             <a href="/book/{it.book.id}" class="cov"><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} size="sm" /></a>
             <a href="/book/{it.book.id}" class="grow">
               <strong>{it.book.title}</strong>
-              <span class="muted small">{it.book.authors.join(', ')}{#if it.myStatus !== 'unread'} · {labels.read[it.myStatus]}{/if}{#if it.addedBy} · {t('list.addedBy', { name: it.addedBy.displayName })}{/if}</span>
+              <span class="muted small">{it.book.authors.join(', ')}{#if it.myStatus !== 'unread'}{' '}· {labels.read[it.myStatus]}{/if}{#if it.addedBy}{' '}· {t('list.addedBy', { name: it.addedBy.displayName })}{/if}</span>
             </a>
             {#if l.canEdit}
               <div class="acts">
@@ -239,7 +240,7 @@
 <style>
   section { max-width: 760px; margin: 0 auto; }
   .head { min-width: 0; }
-  .head h1 { margin-bottom: 0.1rem; overflow-wrap: anywhere; }
+  .head h1 { margin-bottom: 0.1rem; overflow-wrap: anywhere; hyphens: auto; }
   .head p { margin: 0; }
   .desc { white-space: pre-line; margin: 0; }
   .addbtn { justify-self: start; }
@@ -279,7 +280,7 @@
   .cov { flex: none; }
   .grow { flex: 1; min-width: 0; display: grid; color: var(--text); }
   .grow:hover { text-decoration: none; }
-  .grow strong { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .grow strong { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; }
   .acts { display: flex; flex: none; }
   .members { display: flex; align-items: center; gap: 0.6rem; justify-self: start; border: none; background: none; padding: 0; }
   .avs { display: flex; }
@@ -289,5 +290,12 @@
   .mlist li { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
   .mlist li:first-child { border-top: none; }
   .mlist .grow { display: grid; }
-  @media (max-width: 420px) { .acts .icon { width: 34px; } }
+  /* schmal: Pfeile übereinander, damit der Titel Platz hat */
+  @media (max-width: 560px) {
+    .acts { display: grid; grid-template-columns: auto auto; }
+    .acts .icon { min-width: 38px; min-height: 34px; padding: 0.3em; }
+    .acts .icon:last-child { grid-area: 1 / 2 / span 2; align-self: center; }
+    .item { gap: 0.55rem; padding: 0.5rem; }
+    .pos { width: 1.2rem; }
+  }
 </style>

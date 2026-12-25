@@ -28,7 +28,7 @@
 
 <div class="card stack" id="reports">
   <div class="spread">
-    <h2>{t('mod.admin.title')}{#if data?.open} <span class="chip accent">{data.open}</span>{/if}</h2>
+    <h2>{t('mod.admin.title')}{#if data?.open}{' '}<span class="chip accent">{data.open}</span>{/if}</h2>
     <label class="row check small"><input type="checkbox" bind:checked={all} /> {t('mod.admin.showDone')}</label>
   </div>
   {#if data && !data.items.length}<p class="muted small">{t('mod.admin.none')}</p>{/if}
@@ -39,7 +39,7 @@
         {#if r.count > 1} · {tn('mod.admin.times', r.count)}{/if}
         {#if r.reporter} · {t('mod.admin.by', { name: r.reporter.displayName })}{/if}
       </div>
-      <div><strong>{r.target?.displayName ?? '–'}</strong>{#if r.target} <span class="muted small">@{r.target.username}</span>{/if}{#if r.target?.disabled} <span class="chip">{t('admin.blocked')}</span>{/if}</div>
+      <div><strong>{r.target?.displayName ?? '–'}</strong>{#if r.target}{' '}<span class="muted small">@{r.target.username}</span>{/if}{#if r.target?.disabled}{' '}<span class="chip">{t('admin.blocked')}</span>{/if}</div>
       {#if r.excerpt}<blockquote>{r.excerpt}</blockquote>{/if}
       {#if r.note}<p class="small"><b>{t('mod.note')}:</b> {r.note}</p>{/if}
       {#if r.resolvedAt}
@@ -61,7 +61,7 @@
   .check { font-weight: 500; cursor: pointer; }
   .rep { display: grid; gap: 0.35rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
   .rep.done { opacity: 0.65; }
-  blockquote { margin: 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; max-height: 9rem; overflow: auto; }
+  blockquote { margin: 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; hyphens: auto; font-size: 0.9rem; max-height: 9rem; overflow: auto; }
   .acts { flex-wrap: wrap; gap: 0.4rem; }
   .small { font-size: 0.82rem; }
   button.small, .btn.small { padding: 0.4em 0.8em; }

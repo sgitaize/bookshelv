@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { api, HISTORY_TYPES, LOAN_TYPES, type HistoryEvent, type HistoryType } from '../lib/api.ts';
   import { toastError } from '../lib/state.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { t, type Key } from '../lib/i18n.svelte.ts';
+  import { inDays } from '../lib/day.ts';
   import Timeline from '../components/Timeline.svelte';
   import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
 
   type Range = 'all' | '30' | 'year' | 'custom' | `y${string}`;
   const initialTypes = (router.query.get('types') ?? '').split(',').filter(x => HISTORY_TYPES.includes(x as HistoryType)) as HistoryType[];
@@ -16,32 +19,45 @@
   let q = $state('');
   let events = $state<HistoryEvent[] | null>(null);
   let years = $state<string[]>([]);
+  let total = $state(0);
+  let next = $state<number | null>(null);
+  let busy = $state(false);
   let timer: ReturnType<typeof setTimeout>;
+  let seq = 0; // nur die Antwort auf die letzte Anfrage zählt
 
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  async function load(params: string, offset = 0) {
+    const mine = ++seq;
+    busy = true;
+    try {
+      const r = await api.get<{ events: HistoryEvent[]; years: string[]; total: number; next: number | null }>(`/history?${params}${offset ? `&offset=${offset}` : ''}`);
+      if (mine !== seq) return;
+      events = offset ? [...(events ?? []), ...r.events] : r.events;
+      years = r.years; total = r.total; next = r.next;
+    } catch (e) { if (mine === seq) toastError(e); } finally { if (mine === seq) busy = false; }
+  }
 
   // Zeitraum-Auswahl → konkrete Daten
   const period = $derived.by(() => {
     const now = new Date();
-    if (range === '30') return { from: iso(new Date(now.getTime() - 30 * 86400_000)), to: '' };
+    if (range === '30') return { from: inDays(-30), to: '' };
     if (range === 'year') return { from: `${now.getFullYear()}-01-01`, to: '' };
     if (range.startsWith('y')) return { from: `${range.slice(1)}-01-01`, to: `${range.slice(1)}-12-31` };
     if (range === 'custom') return { from, to };
     return { from: '', to: '' };
   });
 
-  $effect(() => {
+  const query = $derived.by(() => {
     const params = new URLSearchParams();
     if (period.from) params.set('from', period.from);
     if (period.to) params.set('to', period.to);
     if (types.length) params.set('types', types.join(','));
     if (q.trim()) params.set('q', q.trim());
+    return params.toString();
+  });
+  $effect(() => {
+    const p = query;
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      api.get<{ events: HistoryEvent[]; years: string[] }>(`/history?${params}`)
-        .then(r => { events = r.events; years = r.years; })
-        .catch(toastError);
-    }, q ? 300 : 0);
+    timer = setTimeout(() => load(p), untrack(() => q) ? 300 : 0);
   });
 
   function toggle(tp: HistoryType) {
@@ -57,7 +73,7 @@
 <section class="stack">
   <div class="spread">
     <h1>{t('hist.title')}</h1>
-    {#if events}<span class="muted">{t('hist.summary', { n: events.length })}</span>{/if}
+    {#if events}<span class="muted">{t('hist.summary', { n: total })}</span>{/if}
   </div>
 
   <div class="filters">
@@ -90,7 +106,7 @@
   </div>
 
   {#if events === null}
-    <div class="spinner"></div>
+    <Loading />
   {:else if !events.length}
     <div class="empty">
       <p>{t('hist.none')}</p>
@@ -98,11 +114,13 @@
     </div>
   {:else}
     <Timeline {events} />
+    {#if next !== null}<button class="more" onclick={() => load(query, next!)} disabled={busy}>{t('feed.more')}</button>{/if}
   {/if}
 </section>
 
 <style>
   section { max-width: 820px; margin: 0 auto; }
+  .more { justify-self: center; }
   .filters { display: grid; gap: 0.7rem; }
   .row { flex-wrap: nowrap; }
   .grow { flex: 1; min-width: 0; }

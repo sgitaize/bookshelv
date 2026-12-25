@@ -28,6 +28,7 @@
   import Stars from '../components/Stars.svelte';
   import FeedList from '../components/FeedList.svelte';
   import type { FeedItem } from '../lib/api.ts';
+  import Loading from '../components/Loading.svelte';
 
   let { id }: { id: number } = $props();
 
@@ -36,7 +37,7 @@
   let datesJust = $state(false);
   let rereadEdit = $state<{ reread: Reread | null } | null>(null);
   let bookFeed = $state<FeedItem[]>([]);
-  $effect(() => { api.get<{ items: FeedItem[] }>(`/feed?book=${id}&limit=20`).then(r => (bookFeed = r.items)).catch(() => {}); });
+  $effect(() => { api.get<{ items: FeedItem[] }>(`/feed?book=${id}&limit=20`).then(r => (bookFeed = r.items.filter(f => f.user.id !== session.me?.id))).catch(() => {}); });
   let data = $state<{ book: Book; copies: Copy[]; canEdit: boolean; wishlisted: boolean; reading: Reading; rereads: Reread[]; archived: ArchivedCopy[];
     language: { auto: string; mine: string | null } } | null>(null);
   let langEdit = $state(false);
@@ -80,9 +81,10 @@
   let busy = $state(false);
 
   let history = $state<HistoryEvent[]>([]);
+  const loadHistory = () => api.get<{ events: HistoryEvent[] }>(`/history?book=${id}`).then(r => (history = r.events)).catch(() => {});
   const load = () => Promise.all([
     api.get<typeof data>(`/books/${id}`).then(r => (data = r)),
-    api.get<{ events: HistoryEvent[] }>(`/history?book=${id}`).then(r => (history = r.events)),
+    loadHistory(),
     isLocal() ? null : api.get<BuddyRead[]>(`/reads?book=${id}`).then(r => (reads = r)).catch(() => {})
   ]).catch(toastError);
   let reads = $state<BuddyRead[]>([]);
@@ -99,18 +101,34 @@
     return out.slice(0, 4);
   });
 
+  // läuft gerade: die erste Lektüre oder eine weitere (mit eigenem Fortschritt)
+  const again = $derived(data?.reading.status === 'read' ? data.rereads.find(r => !r.finishedAt) ?? null : null);
+  const now = $derived(!data ? null : again ? { progress: again.progress ?? null, rereadId: again.id } : data.reading.status === 'reading' ? { progress: data.reading.progress, rereadId: null } : null);
+
   const mine = $derived(data?.copies.filter(c => c.mine) ?? []);
   const others = $derived(data?.copies.filter(c => !c.mine) ?? []);
 
   async function setReading(patch: Partial<Reading>) {
-    const before = data!.reading.status;
+    const old = $state.snapshot(data!.reading), before = old.status;
+    if (patch.status === before) return;
     try {
       data!.reading = await api.put<Reading>(`/books/${id}/reading`, patch);
+      // ein Fehltipp darf Daten und Fortschritt nicht kosten
+      if (patch.status) toast(t('status.changed', { s: labels.read[patch.status] }), 'ok', 'status', { label: t('common.undo'), run: () => undoStatus(old) });
       justDone(before, patch.status);
+      loadHistory();
     } catch (e) {
       toastError(e);
       if (e instanceof QueuedError) { data!.reading = { ...data!.reading, ...patch }; justDone(before, patch.status); }
     }
+  }
+  async function undoStatus(old: Reading) {
+    askReview = datesOpen = false;
+    try {
+      const r = await api.put<Reading>(`/books/${id}/reading`, { status: old.status, progress: old.progress, startedAt: old.startedAt, finishedAt: old.finishedAt });
+      if (data) data.reading = r;
+      loadHistory();
+    } catch (e) { toastError(e); }
   }
 
   // gerade fertig gelesen → wie bei Booky sofort bewerten (Enddatum setzt der Server auf heute, änderbar über die Datumszeile);
@@ -203,7 +221,7 @@
 </script>
 
 {#if !data}
-  <div class="spinner"></div>
+  <Loading />
 {:else}
   {@const b = data.book}
   <button class="ghost back" onclick={() => router.back()}><Icon name="back" size={18} /> {t('common.back')}</button>
@@ -255,17 +273,17 @@
         <Icon name="heart" size={22} />
       </button>
     </div>
-    {#if r.status === 'reading'}
-      {@const pct = percent(r.progress, b.pages)}
+    {#if now}
+      {@const pct = percent(now.progress, b.pages)}
       <button class="bar" onclick={() => (progressOpen = true)}>
         <span class="fill" style="width: {Math.max(pct, 3)}%"></span>
-        <span class="pct">{pct}%{#if r.progress && b.pages} · {t('book.pageOf', { p: r.progress, n: b.pages })}{/if} – {t('book.tapUpdate')}</span>
+        <span class="pct">{t('pct', { n: pct })}{#if now.progress && b.pages}{' '}· {t('book.pageOf', { p: now.progress, n: b.pages })}{/if} – {t('book.tapUpdate')}</span>
       </button>
     {/if}
     {#if r.status !== 'unread'}
       <button class="ghost small dates" onclick={() => { datesJust = false; datesOpen = true; }}>
         <span>
-          {#if r.startedAt}{t('book.started', { d: fmtDate(r.startedAt) })}{/if}{#if r.startedAt && (r.finishedAt || r.status === 'read' || r.status === 'dnf')} · {/if}{#if r.finishedAt}{r.status === 'dnf' ? t('book.dnfOn', { d: fmtDate(r.finishedAt) }) : t('book.finishedOn', { d: fmtDate(r.finishedAt) })}{:else if r.status === 'read' || r.status === 'dnf'}{t('dates.noDate')}{/if}{#if !r.startedAt && r.status === 'reading'}{t('dates.noStart')}{/if}
+          {#if r.startedAt}{t('book.started', { d: fmtDate(r.startedAt) })}{/if}{#if r.startedAt && (r.finishedAt || r.status === 'read' || r.status === 'dnf')}{' '}·{' '}{/if}{#if r.finishedAt}{r.status === 'dnf' ? t('book.dnfOn', { d: fmtDate(r.finishedAt) }) : t('book.finishedOn', { d: fmtDate(r.finishedAt) })}{:else if r.status === 'read' || r.status === 'dnf'}{t('dates.noDate')}{/if}{#if !r.startedAt && r.status === 'reading'}{t('dates.noStart')}{/if}
         </span>
         <Icon name="edit" size={14} />
       </button>
@@ -273,8 +291,7 @@
     {#each data.rereads as rr, i (rr.id)}
       <button class="ghost small dates" onclick={() => (rereadEdit = { reread: rr })}>
         <span>
-          <b>{t('reread.nth', { n: i + 2 })}</b>
-          {#if rr.startedAt} · {t('book.started', { d: fmtDate(rr.startedAt) })}{/if}
+          <b>{t('reread.nth', { n: i + 2 })}</b>{#if rr.startedAt}{' '}· {t('book.started', { d: fmtDate(rr.startedAt) })}{/if}
           · {rr.finishedAt ? t('book.finishedOn', { d: fmtDate(rr.finishedAt) }) : t('reread.ongoing')}
           {#if rr.rating}<Stars value={rr.rating} size={13} />{/if}
         </span>
@@ -308,7 +325,7 @@
           {#if c.notes}<p class="muted small note">{c.notes}</p>{/if}
           {#if c.loan}
             <p class="loaninfo small">
-              <Icon name="users" size={14} /> {t('loan.lentTo', { name: c.loan.borrowerName ?? '–' })} · {t('loan.since', { d: fmtDate(c.loan.lentAt) })}{#if c.loan.dueAt} · {t('loan.dueOn', { d: fmtDate(c.loan.dueAt) })}{/if}
+              <Icon name="users" size={14} /> {t('loan.lentTo', { name: c.loan.borrowerName ?? '–' })} · {t('loan.since', { d: fmtDate(c.loan.lentAt) })}{#if c.loan.dueAt}{' '}· {t('loan.dueOn', { d: fmtDate(c.loan.dueAt) })}{/if}
             </p>
             <div class="row loanacts">
               <button class="small primary" onclick={() => gotBack(c.loan!.id!)}><Icon name="check" size={14} /> {t('loan.back')}</button>
@@ -335,7 +352,7 @@
           <a class="avatar" href="/people/{c.ownerId}">{c.ownerName.slice(0, 1).toUpperCase()}</a>
           <div class="grow">
             <a class="owner" href="/people/{c.ownerId}"><strong>{c.ownerName}</strong></a>
-            <div class="muted small">{describe(c)} · {labels.read[c.readStatus]}{#if c.loan} · {c.loan.borrowerName ? t('loan.at', { name: c.loan.borrowerName }) : t('loan.lentOut')}{/if}</div>
+            <div class="muted small">{describe(c)} · {labels.read[c.readStatus]}{#if c.loan}{' '}· {c.loan.borrowerName ? t('loan.at', { name: c.loan.borrowerName }) : t('loan.lentOut')}{/if}</div>
             {#if c.format === 'print' && c.loan?.borrowerId !== session.me?.id}
               {#if asking === c.id}
                 <div class="ask">
@@ -366,7 +383,7 @@
     {#each reads as r (r.id)}
       <a class="card readrow" href="/reads/{r.id}">
         <span class="faces">{#each r.members.slice(0, 5) as m (m.id)}<Avatar name={m.displayName} url={m.avatarUrl} size={24} />{/each}</span>
-        <span class="grow small">{tn('reads.nPeople', r.members.length)} · {tn('reads.nPosts', r.posts ?? 0)}{#if r.unseen}{' · '}<b class="new">{t('reads.new', { n: r.unseen })}</b>{/if}</span>
+        <span class="grow small">{#if r.invited}<b class="new">{t('reads.invited')}</b>{' · '}{/if}{tn('reads.nPeople', r.members.length)} · {tn('reads.nPosts', r.posts ?? 0)}{#if r.unseen}{' · '}<b class="new">{t('reads.new', { n: r.unseen })}</b>{/if}</span>
         <Icon name="arrow" size={16} />
       </a>
     {/each}
@@ -408,15 +425,13 @@
 {/if}
 
 {#if data}
-  {#if data}
   <DatesSheet bookId={id} reading={data.reading} open={datesOpen} just={datesJust}
     onclose={() => { datesOpen = false; datesJust = false; }}
-    onsaved={r => { data!.reading = r; datesOpen = false; datesJust = false; }} />
+    onsaved={r => { data!.reading = r; loadHistory(); datesOpen = false; datesJust = false; }} />
   <RereadSheet bookId={id} reread={rereadEdit?.reread ?? null} open={!!rereadEdit} onclose={() => (rereadEdit = null)}
-    onsaved={list => { data!.rereads = list; data!.reading.status = 'read'; rereadEdit = null; toast(t('common.saved')); }} />
-{/if}
-<ListSheet bookId={id} open={listOpen} onclose={() => (listOpen = false)} />
-<ProgressSheet item={progressOpen ? { book: data.book, progress: data.reading.progress, status: data.reading.status } : null}
+    onsaved={list => { data!.rereads = list; data!.reading.status = 'read'; rereadEdit = null; loadHistory(); toast(t('common.saved')); }} />
+  <ListSheet bookId={id} open={listOpen} onclose={() => (listOpen = false)} />
+  <ProgressSheet item={progressOpen ? { book: data.book, progress: now?.progress ?? null, status: 'reading', rereadId: now?.rereadId } : null}
     onclose={() => (progressOpen = false)} onsaved={load} onfinished={() => (askReview = true)} />
 {/if}
 

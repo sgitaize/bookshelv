@@ -3,6 +3,7 @@
   import { toast, toastError } from '../lib/state.svelte.ts';
   import { t, i18n, type Key } from '../lib/i18n.svelte.ts';
   import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
 
   type Imp = {
     id: number; source: string; filename: string | null; total: number; createdAt: string; undoneAt: string | null;
@@ -40,7 +41,7 @@
   <p class="muted">{t('imp.historyInfo')}</p>
   <a class="btn primary new" href="/import"><Icon name="download" size={16} /> {t('imp.title')}</a>
   {#if list === null}
-    <div class="spinner"></div>
+    <Loading />
   {:else if !list.length}
     <p class="empty">{t('imp.none')}</p>
   {:else}
@@ -48,7 +49,7 @@
       <div class="card imp" class:undone={!!i.undoneAt}>
         <div class="spread">
           <div class="head">
-            <strong>{i.source}</strong>{#if i.filename} <span class="muted small">· {i.filename}</span>{/if}
+            <strong>{i.source}</strong>{#if i.filename}{' '}<span class="muted small">· {i.filename}</span>{/if}
             <p class="muted small">{when(i.createdAt)} · {t('imp.entries', { n: i.total })}</p>
             {#if i.status === 'running'}<p class="small"><span class="chip accent">{t('imp.statusRunning', { n: i.done, total: i.total })}</span> <a href="/import">{t('imp.showProgress')}</a></p>
             {:else if i.status === 'cancelled'}<p class="small"><span class="chip">{t('imp.statusCancelled', { n: i.done, total: i.total })}</span></p>{/if}
@@ -56,6 +57,7 @@
           {#if i.undoneAt}
             <span class="chip">{t('imp.undoneOn', { d: when(i.undoneAt) })}</span>
           {:else}
+            {#if i.conflictCount && i.status !== 'running'}<a class="btn small" href="/import?job={i.id}">{t('imp.openConflicts', { n: i.conflictCount })}</a>{/if}
             <button class="small ghost danger" onclick={() => undo(i)} disabled={busy === i.id}>{t('imp.undo')}</button>
           {/if}
         </div>
@@ -75,7 +77,7 @@
   .new { justify-self: start; }
   .imp { padding: 0.9rem 1rem; display: grid; gap: 0.4rem; }
   .imp.undone { opacity: 0.6; }
-  .head { min-width: 0; overflow-wrap: anywhere; }
+  .head { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .head p { margin: 0.1rem 0 0; }
   .parts { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; display: grid; gap: 0.1rem; }
 </style>

@@ -34,11 +34,12 @@
   let busy = $state<string | null>(null);
   let timer: ReturnType<typeof setTimeout>, rtimer: ReturnType<typeof setTimeout>;
 
+  let seq = 0; // langsame ältere Antworten nicht mehr anzeigen
   $effect(() => {
-    const query = q;
+    const query = q, mine = ++seq;
     const u = url(query);
     clearTimeout(timer);
-    timer = setTimeout(() => api.get<Hit[]>(u).then(r => { hits = r; more = r.length === PAGE; }).catch(toastError), 200);
+    timer = setTimeout(() => api.get<Hit[]>(u).then(r => { if (mine !== seq) return; hits = r; more = r.length === PAGE; }).catch(toastError), 200);
     if (!catalog) return;
     clearTimeout(rtimer);
     remote = null;
@@ -84,7 +85,7 @@
     <button class="hit ghost" class:on aria-pressed={selected ? on : undefined} onclick={() => tap(h.book)}>
       {#if selected}<span class="box">{#if on}<Icon name="check" size={16} />{/if}</span>{/if}
       <Cover url={h.book.coverUrl} title={h.book.title} authors={h.book.authors} size="sm" />
-      <span class="grow"><strong>{h.book.title}</strong><span class="muted small">{h.book.authors.join(', ')} · {h.wish && !h.owned ? t('picker.wish') : labels.read[h.status]}{#if !h.owned && !h.wish} · {t('picker.notOwned')}{/if}</span></span>
+      <span class="grow"><strong>{h.book.title}</strong><span class="muted small">{h.book.authors.join(', ')} · {h.wish && !h.owned ? t('picker.wish') : labels.read[h.status]}{#if !h.owned && !h.wish}{' '}· {t('picker.notOwned')}{/if}</span></span>
     </button>
   {:else}
     {#if !catalog || q.trim().length < 3}<p class="muted small">{catalog ? t('picker.typeMore') : t('add.noHits')}</p>{/if}
@@ -95,10 +96,10 @@
     {#if searching}
       <div class="spinner small"></div>
     {:else}
-      {#each fromCatalog as h (h.isbn13 ?? h.title)}
+      {#each fromCatalog as h, i (`${h.isbn13 ?? h.title}-${i}`)}
         <button class="hit ghost" disabled={!h.bookId && !h.isbn13 || busy !== null} onclick={() => pickRemote(h)}>
           <Cover url={h.coverUrl} title={h.title} authors={h.authors} size="sm" />
-          <span class="grow"><strong>{h.title}</strong><span class="muted small">{[h.authors.join(', '), h.year].filter(Boolean).join(' · ')}{#if busy === h.isbn13}{' · '}{t('picker.adding')}{/if}</span></span>
+          <span class="grow"><strong>{h.title}</strong><span class="muted small">{[h.authors.join(', '), h.year].filter(Boolean).join(' · ')}{#if busy && busy === h.isbn13}{' · '}{t('picker.adding')}{/if}</span></span>
         </button>
       {:else}
         <p class="muted small">{t('add.noHits')}</p>

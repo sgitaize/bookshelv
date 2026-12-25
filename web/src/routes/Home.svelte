@@ -12,6 +12,7 @@
   import NextSheet from '../components/NextSheet.svelte';
   import ReviewSheet from '../components/ReviewSheet.svelte';
   import GoalCard from '../components/GoalCard.svelte';
+  import Loading from '../components/Loading.svelte';
 
   let home = $state<Home | null>(null);
   let editing = $state<ReadingItem | null>(null);
@@ -39,7 +40,7 @@
 </script>
 
 {#if !home}
-  <div class="spinner"></div>
+  <Loading />
 {:else}
   <section class="hello">
     <h1>{t(greeting as 'home.hello')}{#if session.me?.displayName}, {session.me.displayName}{/if}</h1>
@@ -66,14 +67,14 @@
     <section class="current">
       <h2 class="center-title">{t('home.reading', { n: home.reading.length })}</h2>
       <div class="book-row centered">
-        {#each home.reading as r (r.book.id)}
+        {#each home.reading as r (`${r.book.id}-${r.rereadId ?? 0}`)}
           {@const pct = percent(r.progress, r.book.pages)}
           <div class="reading">
             <a href="/book/{r.book.id}"><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} /></a>
             <div class="prog">
               <button class="bar" onclick={() => (editing = r)} aria-label={t('progress.enter')}>
                 <span class="fill" style="width: {Math.max(pct, 4)}%"></span>
-                <span class="pct">{pct}%</span>
+                <span class="pct">{t('pct', { n: pct })}</span>
               </button>
               <button class="icon ghost pen" onclick={() => (editing = r)} aria-label={t('progress.edit')}><Icon name="edit" size={16} /></button>
             </div>

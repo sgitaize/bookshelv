@@ -55,7 +55,7 @@
     {#if data.tags.length}
       <div class="tags">
         {#each showAll ? data.tags : data.tags.slice(0, 8) as x (x.tag)}
-          <span class="chip" class:avoided={data.avoided.includes(x.tag)} class:mine={x.mine}>{tagName(x.tag)}{#if x.n > 1} · {x.n}{/if}</span>
+          <span class="chip" class:avoided={data.avoided.includes(x.tag)} class:mine={x.mine}>{tagName(x.tag)}{#if x.n > 1}{' '}· {x.n}{/if}</span>
         {/each}
         {#if data.tags.length > 8 && !showAll}<button class="link small" onclick={() => (showAll = true)}>{t('cn.more', { n: data.tags.length - 8 })}</button>{/if}
       </div>

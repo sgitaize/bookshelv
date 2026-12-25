@@ -6,6 +6,7 @@
   import Cover from '../components/Cover.svelte';
   import Icon from '../components/Icon.svelte';
   import { pending, net, writes } from '../lib/offline.svelte.ts';
+  import Loading from '../components/Loading.svelte';
 
   let items = $state<NotificationItem[] | null>(null);
 
@@ -20,7 +21,7 @@
   });
 
   const href = (n: NotificationItem) =>
-    n.type === 'report_new' ? '/admin' : n.type === 'import_done' ? '/imports' : n.type === 'list_shared' ? `/lists/${n.refId}` : n.type.startsWith('friend') && !n.actor?.id ? `/people/remote/${n.refId}` : n.type === 'invite_accepted' || n.type.startsWith('friend') ? `/people/${n.actor?.id}` : n.type === 'loan_request' ? '/loans?tab=requests' : n.type.startsWith('buddy') ? `/reads/${n.refId}` : n.type === 'author_new' ? (n.book ? `/book/${n.book.id}` : n.release?.isbn13 ? `/add?tab=search&q=${n.release.isbn13}` : '/authors') : n.type === 'loan_declined' && n.book ? `/book/${n.book.id}` : n.type.startsWith('loan') ? '/loans' : n.type === 'wish_available' && n.book ? `/book/${n.book.id}` : n.book ? `/book/${n.book.id}` : '/';
+    n.type === 'report_new' ? '/admin' : n.type === 'import_done' ? '/imports' : n.type === 'list_shared' ? `/lists/${n.refId}` : n.type.startsWith('friend') && !n.actor?.id ? `/people/remote/${n.refId}` : n.type === 'invite_accepted' || n.type.startsWith('friend') ? `/people/${n.actor?.id}` : n.type === 'loan_request' ? '/loans?tab=requests' : n.type.startsWith('buddy') ? `/reads/${n.refId}` : n.type === 'author_new' ? (n.book ? `/book/${n.book.id}` : n.release?.isbn13 ? `/add?tab=search&q=${n.release.isbn13}` : '/authors') : n.type === 'loan_declined' && n.book ? `/book/${n.book.id}` : n.type === 'loan_new' ? '/loans?tab=borrowed' : n.type.startsWith('loan') ? '/loans' : n.type === 'wish_available' && n.book ? `/book/${n.book.id}` : n.book ? `/book/${n.book.id}` : '/';
   const text = (n: NotificationItem) => t(`notif.${n.type}` as Key, { name: n.actor?.displayName ?? '–', title: n.book?.title ?? n.list?.name ?? n.release?.title ?? '' });
 </script>
 
@@ -45,7 +46,7 @@
     </div>
   {/if}
   {#if items === null}
-    <div class="spinner"></div>
+    <Loading />
   {:else if !items.length}
     <p class="empty">{t('notif.none')}</p>
   {:else}

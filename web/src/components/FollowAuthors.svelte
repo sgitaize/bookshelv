@@ -38,7 +38,7 @@
 
 <style>
   .authors { font-weight: 600; color: var(--accent); line-height: 1.9; }
-  .au { overflow-wrap: anywhere; }
+  .au { overflow-wrap: anywhere; hyphens: auto; }
   .fol { margin-left: 0.35rem; vertical-align: middle; }
   .fol { font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-weight: 500; display: inline-flex; align-items: center; gap: 0.2rem; }
   .fol.on { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: transparent; color: var(--accent); }

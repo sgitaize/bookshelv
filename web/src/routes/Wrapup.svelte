@@ -7,6 +7,7 @@
   import { router } from '../lib/router.svelte.ts';
   import { t, i18n } from '../lib/i18n.svelte.ts';
   import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
 
   const year = router.query.get('year') ?? String(new Date().getFullYear());
   let s = $state<Stats | null>(null);
@@ -190,7 +191,7 @@
   <a href="/stats?year={year}" class="back"><Icon name="back" size={16} /> {t('stats.title')}</a>
   <h1>{t('stats.wrapup', { y: year })}</h1>
   {#if !s}
-    <div class="spinner"></div>
+    <Loading />
   {:else if !s.totals.books}
     <p class="empty">{t('wrap.empty', { y: year })}</p>
   {:else}

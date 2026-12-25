@@ -24,6 +24,7 @@
 
   const label = (e: HistoryEvent) => e.type === 'removed' && e.reason && e.reason !== 'other'
     ? t(`hist.removed.${e.reason}` as Key)
+    : e.again && (e.type === 'started' || e.type === 'finished') ? t(`hist.${e.type}Again` as Key)
     : t(`hist.${e.type}` as Key, { name: e.person ?? '–' });
 </script>
 
@@ -38,9 +39,9 @@
             <a href="/book/{e.book.id}" class="cv"><Cover url={e.book.coverUrl} title={e.book.title} authors={e.book.authors} size="sm" /></a>
           {/if}
           <div class="body">
-            <span class="what">{label(e)}{#if e.rating} <Stars value={e.rating} size={13} />{/if}</span>
+            <span class="what">{label(e)}{#if e.rating}{' '}<Stars value={e.rating} size={13} />{/if}</span>
             {#if !compact}<a href="/book/{e.book.id}" class="title">{e.book.title}</a>{/if}
-            <span class="muted small">{fmtDate(e.date)}{#if e.dueAt} · {t('hist.due', { d: fmtDate(e.dueAt) })}{/if}</span>
+            <span class="muted small">{fmtDate(e.date)}{#if e.dueAt}{' '}· {t('hist.due', { d: fmtDate(e.dueAt) })}{/if}</span>
           </div>
         </li>
       {/each}

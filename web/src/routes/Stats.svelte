@@ -3,6 +3,7 @@
   import { toastError } from '../lib/state.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { t, tn, i18n, type Key } from '../lib/i18n.svelte.ts';
+  import { isoDay } from '../lib/day.ts';
   import BarChart from '../components/BarChart.svelte';
   import HBarChart from '../components/HBarChart.svelte';
   import MonthLine from '../components/MonthLine.svelte';
@@ -10,13 +11,14 @@
   import BooksSheet from '../components/BooksSheet.svelte';
   import Icon from '../components/Icon.svelte';
   import GoalCard from '../components/GoalCard.svelte';
+  import Loading from '../components/Loading.svelte';
 
   // Zeitraum wie beim Teilen-Bild: „2026“, „2026-Q3“, „2026-09“, „2026-01-15..2026-03-20“ oder null (alle Jahre); steht in der URL
   type Kind = 'year' | 'quarter' | 'month' | 'custom' | 'all';
   const now = new Date();
   const curYear = String(now.getFullYear());
   const curMonth = `${curYear}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const today = now.toISOString().slice(0, 10);
+  const today = isoDay(now);
   const fromUrl = router.query.get('period') ?? router.query.get('year');
   let period = $state<string | null>(fromUrl === 'all' ? null : fromUrl ?? curYear);
   const kindOf = (p: string | null): Kind => p === null ? 'all' : p.includes('..') ? 'custom' : p.includes('Q') ? 'quarter' : p.length === 7 ? 'month' : 'year';
@@ -117,7 +119,7 @@
   {/if}
 
   {#if !s}
-    <div class="spinner"></div>
+    <Loading />
   {:else}
     <div class="tiles">
       <div class="tile"><b>{nf(s.totals.books)}</b><span>{t('stats.books')}</span>{#if s.totals.rereads}<small>{tn('stats.rereads', s.totals.rereads)}</small>{/if}{#if s.totals.dnf}<small>{t('stats.dnf', { n: s.totals.dnf })}</small>{/if}</div>
@@ -132,6 +134,7 @@
       <div class="goalwrap"><GoalCard year={Number(year)} goal={s.goal ?? null} compact onchange={g => (s!.goal = g)} /></div>
     {/if}
 
+    {#if s.totals.undated}<p class="muted small hint">{t('stats.undated', { n: s.totals.undated })}</p>{/if}
     {#if !s.totals.books}
       <p class="empty">{t('stats.none')}</p>
       {#if year && (s.years ?? []).some(y => y !== year)}

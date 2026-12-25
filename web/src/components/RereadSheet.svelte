@@ -3,12 +3,13 @@
   import { api, type Reread } from '../lib/api.ts';
   import { toastError } from '../lib/state.svelte.ts';
   import { t, i18n } from '../lib/i18n.svelte.ts';
+  import { today as todayIs } from '../lib/day.ts';
   import Sheet from './Sheet.svelte';
   import Stars from './Stars.svelte';
 
   let { bookId, reread, open, onclose, onsaved }:
     { bookId: number; reread: Reread | null; open: boolean; onclose: () => void; onsaved: (list: Reread[]) => void } = $props();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = $derived(open ? todayIs() : '');
   let started = $state('');
   let finished = $state('');
   let rating = $state<number | null>(null);

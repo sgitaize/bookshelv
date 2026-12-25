@@ -6,6 +6,7 @@
   import { t } from '../lib/i18n.svelte.ts';
   import Cover from '../components/Cover.svelte';
   import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
 
   const name = $derived(router.query.get('name'));
   let one = $state<Series | null>(null);
@@ -16,6 +17,7 @@
     if (name) api.get<Series>(`/series?name=${encodeURIComponent(name)}`).then(r => (one = r)).catch(toastError);
     else api.get<MySeries[]>('/me/series').then(r => (all = r)).catch(toastError);
   });
+  const missingText = (m: number[]) => t('series.missing', { n: m.length, list: m.length > 5 ? `${m.slice(0, 5).join(', ')} …` : m.join(', ') });
   const fmtIdx = (n: number | null) => (n == null ? '–' : String(n).replace('.', ','));
 </script>
 
@@ -23,10 +25,10 @@
   <section class="stack">
     <a href="/series" class="small back"><Icon name="back" size={14} /> {t('series.mine')}</a>
     {#if !one}
-      <div class="spinner"></div>
+      <Loading />
     {:else}
       <h1>{one.name}</h1>
-      <p class="muted">{t('series.progress', { r: one.books.filter(b => b.status === 'read').length, n: one.books.length })}</p>
+      <p class="muted">{t('series.progress', { r: one.read, n: one.total })}{#if one.missing.length}{' '}· {missingText(one.missing)}{/if}</p>
       <ol class="vols">
         {#each one.books as b (b.id)}
           <li>
@@ -53,7 +55,7 @@
   <section class="stack">
     <h1>{t('series.mine')}</h1>
     {#if !all}
-      <div class="spinner"></div>
+      <Loading />
     {:else if !all.length}
       <p class="empty">{t('series.none')}</p>
     {:else}
@@ -63,7 +65,7 @@
             <span class="stackcv">{#each s.covers.slice(0, 4) as c (c.id)}<span class="cv" class:done={c.status === 'read'}><Cover url={c.coverUrl} title={c.title} size="sm" /></span>{/each}</span>
             <strong class="nm">{s.name}</strong>
             <span class="bar" aria-hidden="true"><span style="width: {Math.round((s.read / Math.max(1, s.total)) * 100)}%"></span></span>
-            <span class="muted small">{t('series.progress', { r: s.read, n: s.total })}</span>
+            <span class="muted small">{t('series.progress', { r: s.read, n: s.total })}{#if s.missing.length}{' '}· {missingText(s.missing)}{/if}</span>
             {#if s.next}<span class="small nx">{t('series.nextShort', { title: s.next.title })}</span>{/if}
           </a>
         {/each}
@@ -74,14 +76,14 @@
 
 <style>
   .back { display: inline-flex; align-items: center; gap: 0.3rem; }
-  h1 { overflow-wrap: anywhere; margin-bottom: 0; }
+  h1 { overflow-wrap: anywhere; hyphens: auto; margin-bottom: 0; }
   .vols { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .vol { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; color: var(--text); }
   .vol:hover { text-decoration: none; }
   .vol.next { border-color: var(--accent); }
   .idx { width: 2.2rem; text-align: center; font-weight: 700; color: var(--accent); flex-shrink: 0; }
   .grow { display: grid; gap: 0.2rem; min-width: 0; flex: 1; }
-  .grow strong { overflow-wrap: anywhere; }
+  .grow strong { overflow-wrap: anywhere; hyphens: auto; }
   .chips { display: flex; gap: 0.3rem; flex-wrap: wrap; }
   .st.read { background: color-mix(in srgb, var(--accent) 25%, transparent); }
   .nextchip { color: var(--accent); }
@@ -92,8 +94,8 @@
   .stackcv { display: flex; }
   .stackcv .cv { margin-right: -14px; }
   .stackcv .cv:not(.done) { filter: saturate(0.4) brightness(0.8); }
-  .nm { overflow-wrap: anywhere; margin-top: 0.3rem; }
+  .nm { overflow-wrap: anywhere; hyphens: auto; margin-top: 0.3rem; }
   .bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); }
-  .nx { color: var(--accent); overflow-wrap: anywhere; }
+  .nx { color: var(--accent); overflow-wrap: anywhere; hyphens: auto; }
 </style>

@@ -4,6 +4,17 @@ class Router {
   path = $state(location.pathname);
   query = $state(new URLSearchParams(location.search));
 
+  /** zählt hoch, wenn die Seite neu aufgebaut werden soll (nach einem Ladefehler) */
+  visit = $state(0);
+
+  reload() { this.visit++; }
+
+  /** Filter o. Ä. in der Adresse merken (Zurück, Link teilen), ohne die Seite neu aufzubauen */
+  remember(params: Record<string, string>) {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    try { history.replaceState(history.state, '', location.pathname + (q ? `?${q}` : '')); } catch { /* zu viele Aufrufe (Safari) */ }
+  }
+
   constructor() {
     // Scrollposition je Verlaufseintrag selbst merken: Seiten laden ihre Daten erst nach dem Wechsel,
     // die automatische Wiederherstellung des Browsers käme zu früh (Seite noch zu kurz)
@@ -32,8 +43,11 @@ class Router {
       return;
     }
     if (!replace) history.replaceState({ ...history.state, y: scrollY }, '');
+    const before = `${this.path}?${this.query}`;
     history[replace ? 'replaceState' : 'pushState']({}, '', to);
     this.sync();
+    // Ziel wie beim letzten Aufbau, dazwischen nur gemerkte Filter → trotzdem neu aufbauen
+    if (`${this.path}?${this.query}` === before) this.visit++;
     scrollTo({ top: 0 });
   }
 

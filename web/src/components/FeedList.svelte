@@ -1,18 +1,18 @@
 <script lang="ts">
   import { ago, fmtRating, type FeedItem } from '../lib/api.ts';
-  import { t, i18n, type Key } from '../lib/i18n.svelte.ts';
+  import { t, i18n, fmtDate, type Key } from '../lib/i18n.svelte.ts';
   import Avatar from './Avatar.svelte';
   import Cover from './Cover.svelte';
   import Stars from './Stars.svelte';
 
   // compact: ohne Cover (Buchseite – das Buch ist ja klar)
   let { items, compact = false }: { items: FeedItem[]; compact?: boolean } = $props();
-  const verb = (f: FeedItem) => t(`feed.${f.type}` as Key, { list: f.list?.name ?? '' });
-  /** genauer Zeitpunkt als Tooltip/zweite Zeile, damit „wann“ eindeutig ist */
-  const exact = (ts: string) => {
-    const d = new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z');
-    return isNaN(+d) ? ts : d.toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: ts.length > 10 ? 'short' : undefined });
-  };
+  const verb = (f: FeedItem) => t(`feed.${f.type}${f.again && (f.type === 'started' || f.type === 'finished') ? 'Again' : ''}` as Key, { list: f.list?.name ?? '' });
+  /** „vor 3 Tagen · 22.12.2026“, ältere nur mit Datum; genauer Zeitpunkt als Tooltip */
+  const when = (ts: string) => { const a = ago(ts), d = fmtDate(ts); return a === d ? d : `${a} · ${d}`; };
+  /** Lesedaten sind Tage – die Uhrzeit darin stammt nur vom Eintragen */
+  const stamp = (f: FeedItem) => ['started', 'finished', 'dnf'].includes(f.type) ? f.ts.slice(0, 10) : f.ts;
+  const exact = (ts: string) => ts.length === 10 ? fmtDate(ts) : new Date(ts.includes('T') ? ts : ts.replace(' ', 'T') + 'Z').toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
 <div class="feed" class:compact>
@@ -24,7 +24,7 @@
         {#if !compact}<p class="title">{f.book.title}</p>{/if}
         {#if f.rating}<p class="rate"><Stars value={f.rating} size={14} /> <b>{fmtRating(f.rating)}/5</b></p>{/if}
         {#if f.text}<p class="snippet muted">{f.text}</p>{:else if f.spoiler}<p class="snippet muted">{t('review.hasSpoiler')}</p>{/if}
-        <p class="muted small"><time datetime={f.ts} title={exact(f.ts)}>{ago(f.ts)}</time> · {exact(f.ts)}</p>
+        <p class="muted small"><time datetime={stamp(f)} title={exact(stamp(f))}>{when(stamp(f))}</time></p>
       </div>
     </a>
   {/each}

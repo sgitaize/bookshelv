@@ -1,6 +1,7 @@
 import { setPrefs } from './theme.ts';
 import { scanner, scanFeedback } from './app.svelte.ts';
 import { api, ApiError, type Me } from './api.ts';
+import { t } from './i18n.svelte.ts';
 import { net, isNetworkError, rememberMe, cachedMe, forgetMe, loadPending, loadWrites, warmOfflineCache, QueuedError } from './offline.svelte.ts';
 
 /** App im Lokal-Modus: Bibliothek nur auf dem Gerät – alles, was andere Menschen braucht, bleibt ausgeblendet */
@@ -71,22 +72,33 @@ export async function pollNotifications(force = false) {
 
 // ---------- Toasts ----------
 
-type Toast = { id: number; text: string; kind: 'ok' | 'error'; key?: string };
+type ToastAction = { label: string; run: () => void };
+type Toast = { id: number; text: string; kind: 'ok' | 'error'; key?: string; action?: ToastAction };
 export const toasts = $state<Toast[]>([]);
 let nextId = 1;
 
 /** key: gleichartige Hinweise ersetzen sich (z. B. viele Bücher nacheinander zur Liste) statt sich zu stapeln */
-export function toast(text: string, kind: Toast['kind'] = 'ok', key?: string) {
+export function toast(text: string, kind: Toast['kind'] = 'ok', key?: string, action?: ToastAction) {
   // Massen-Scan in der App: Rückmeldung direkt im nativen Scanner zeigen (die Seite ist dann verdeckt)
   if (scanner.open) scanFeedback(text, kind === 'error' ? 'error' : 'ok');
   const id = nextId++;
   if (key) { const old = toasts.findIndex(t => t.key === key); if (old >= 0) toasts.splice(old, 1); }
-  toasts.push({ id, text, kind, key });
-  setTimeout(() => {
-    const i = toasts.findIndex(t => t.id === id);
-    if (i >= 0) toasts.splice(i, 1);
-  }, kind === 'error' ? 5000 : 2800);
+  toasts.push({ id, text, kind, key, action });
+  setTimeout(() => dropToast(id), action ? 8000 : kind === 'error' ? 5000 : 2800);
+}
+export function dropToast(id: number) {
+  const i = toasts.findIndex(t => t.id === id);
+  if (i >= 0) toasts.splice(i, 1);
 }
 
 // offline vorgemerkt ist kein Fehler → normaler Hinweis
-export const toastError = (e: unknown) => toast(e instanceof Error ? e.message : String(e), e instanceof QueuedError ? 'ok' : 'error');
+export function toastError(e: unknown) {
+  if (e instanceof QueuedError) return toast(e.message);
+  const text = isNetworkError(e) ? t('common.offlineError') : e instanceof Error ? e.message : String(e);
+  loadError.text = text;
+  loadError.n++;
+  toast(text, 'error');
+}
+
+/** Letzter Fehler für Loading.svelte: Wer gerade lädt, zeigt ihn samt „Erneut versuchen“ statt endlos zu kreisen */
+export const loadError = $state({ n: 0, text: '' });

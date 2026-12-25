@@ -217,7 +217,7 @@
         <p class="muted small">{t('appx.getInfo')}</p>
         <div class="btns"><a class="btn primary" href="https://github.com/sgitaize/bookshelv/releases/latest/download/bookshelv.apk"><Icon name="download" size={16} /> {t('appx.android')}</a></div>
         <p class="muted small">{t('appx.androidHint')}</p>
-        <p class="muted small">{t('appx.iosSoon')}</p>
+        <a class="btn" href="https://apps.apple.com/de/app/bookshelv/id6823521958">{t('appx.ios')}</a>
       </div>
     {:else if sec === 'app'}
       <h2 class="sec-title">{t('appx.title')}</h2>
@@ -459,7 +459,7 @@
   .segmented { align-self: start; justify-self: start; }
   .avrow { gap: 1rem; }
   .handle { display: grid; gap: 0.3rem; }
-  .handle code { font-size: 0.95rem; background: var(--surface-2); padding: 0.4rem 0.6rem; border-radius: 8px; justify-self: start; user-select: all; overflow-wrap: anywhere; }
+  .handle code { font-size: 0.95rem; background: var(--surface-2); padding: 0.4rem 0.6rem; border-radius: 8px; justify-self: start; user-select: all; overflow-wrap: anywhere; hyphens: auto; }
   label.btn { cursor: pointer; }
   label.btn.disabled { opacity: 0.5; pointer-events: none; }
   .btns { display: grid; gap: 0.5rem; justify-items: start; }

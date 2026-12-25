@@ -155,7 +155,7 @@
             <strong>{u.displayName}</strong> <span class="muted small">@{u.username}</span>
             {#if u.isAdmin}<span class="chip accent">Admin</span>{/if}
             {#if u.disabled}<span class="chip">{t('admin.blocked')}</span>{/if}
-            <div class="muted small">{tn('n.books', u.copies)} · {t('admin.since', { d: date(u.createdAt) })}{#if u.invitedBy} · {t('admin.invitedBy', { n: u.invitedBy })}{/if} · {t('admin.lastSeen', { d: date(u.lastLogin) })}</div>
+            <div class="muted small">{tn('n.books', u.copies)} · {t('admin.since', { d: date(u.createdAt) })}{#if u.invitedBy}{' '}· {t('admin.invitedBy', { n: u.invitedBy })}{/if} · {t('admin.lastSeen', { d: date(u.lastLogin) })}</div>
           </div>
           {#if u.id !== session.me?.id}
             <div class="row acts">

@@ -4,7 +4,8 @@
   import { api } from '../lib/api.ts';
   import { session, toast, toastError } from '../lib/state.svelte.ts';
   import { t, fmtDate, type Key } from '../lib/i18n.svelte.ts';
-  import { parseCsv, convert, convertMapped, guessMapping, bookyRows, bookyDefaultPlan, applyBookyPlans, FIELDS, type BookyPlan, type ImportItem, type ImportSource, type Mapping, type Field } from '../lib/importers.ts';
+  import { decodeText, parseCsv, convert, convertMapped, guessMapping, bookyRows, bookyDefaultPlan, applyBookyPlans, FIELDS, type BookyPlan, type ImportItem, type ImportSource, type Mapping, type Field } from '../lib/importers.ts';
+  import { router } from '../lib/router.svelte.ts';
   import Icon from '../components/Icon.svelte';
   import BookyPlanner from '../components/BookyPlanner.svelte';
 
@@ -45,7 +46,8 @@
   let open = $state<Open[]>([]);
   let resolved = $state(false);
 
-  const app = $derived(source === 'generic' ? appName.trim() || t('imp.src.generic') : t(`imp.src.${source ?? 'generic'}` as Key));
+  let jobSource = $state(''); // Name der App, wenn ein früherer Import geöffnet wurde (?job=)
+  const app = $derived(!source && jobSource ? jobSource : source === 'generic' ? appName.trim() || t('imp.src.generic') : t(`imp.src.${source ?? 'generic'}` as Key));
 
   const counts = $derived({
     read: items.filter(i => i.status === 'read').length,
@@ -62,9 +64,12 @@
   });
 
   async function pick(e: Event) {
-    const file = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement, file = input.files?.[0];
     if (!file) return;
-    load(file.name, await file.text());
+    // Feld leeren, sonst passiert beim erneuten Wählen derselben (korrigierten) Datei nichts
+    const { name } = file, text = decodeText(await file.arrayBuffer());
+    input.value = '';
+    load(name, text);
   }
   // in der App per „Teilen → bookshelv“ geöffnete Datei
   $effect(() => {
@@ -80,7 +85,7 @@
     mapping = r.source === 'generic' && rows[0] ? guessMapping(rows[0]) : null;
     // „booky_export_2026.csv“ → „booky“
     appName = r.source === 'generic' ? (file.name.replace(/\.[^.]+$/, '').split(/[-_ .]/)[0] ?? '') : '';
-    results = []; done = 0; finished = false; open = []; resolved = false; importId = null; undone = false;
+    results = []; done = 0; finished = false; open = []; resolved = false; importId = null; job = null; undone = false;
     filename = file.name;
     copies = r.source === 'booky' ? 'owned' : r.source === 'generic' || !r.items.some(i => i.owned) ? 'all' : 'owned';
     plans = r.source === 'booky' ? Object.fromEntries(bookyRows(r.items).map(row => [row.id, bookyDefaultPlan(row)])) : {};
@@ -92,7 +97,7 @@
    */
   type Job = {
     id: number; status: 'running' | 'done' | 'cancelled'; total: number; done: number; ok: number; exists: number; failed: string[]; onShelf?: string[];
-    conflicts?: { item: ImportItem; title: string; field: ConflictField; mine: unknown; theirs: unknown }[]; undoneAt: string | null; filename: string | null;
+    conflicts?: { item: ImportItem; title: string; field: ConflictField; mine: unknown; theirs: unknown }[]; undoneAt: string | null; filename: string | null; source: string;
   };
   let job = $state<Job | null>(null);
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -105,11 +110,11 @@
   });
 
   function apply(j: Job) {
-    job = j; importId = j.id; done = j.done; undone = !!j.undoneAt;
+    job = j; jobSource = j.source; importId = j.id; done = j.done; undone = !!j.undoneAt;
     running = j.status === 'running';
     if (!running) {
       finished = true;
-      if (!resolved) open = (j.conflicts ?? []).map((c, i) => ({ ...c, index: i, pick: 'mine' as const }));
+      if (!resolved) open = (undone ? [] : j.conflicts ?? []).map((c, i) => ({ ...c, index: i, pick: 'mine' as const }));
     }
   }
   async function poll() {
@@ -117,8 +122,14 @@
     try { apply(await api.get<Job>(`/imports/${importId}`)); } catch { /* offline – später erneut */ }
     if (running) timer = setTimeout(poll, 2000);
   }
-  // laufenden Import beim Öffnen der Seite wieder aufnehmen
+  // laufenden Import beim Öffnen der Seite wieder aufnehmen; ?job= öffnet einen fertigen mit offenen Entscheidungen
   $effect(() => {
+    const wanted = Number(router.query.get('job'));
+    if (wanted) {
+      importId = wanted;
+      api.get<Job>(`/imports/${wanted}`).then(j => { apply(j); if (running) poll(); }).catch(e => { importId = null; toastError(e); });
+      return () => { if (timer) clearTimeout(timer); };
+    }
     api.get<Job[]>('/imports').then(list => {
       const r = list.find(j => j.status === 'running');
       if (r && !importId) { importId = r.id; filename = r.filename ?? ''; startedAt = Date.now(); startedDone = r.done; poll(); }
@@ -211,7 +222,7 @@
   <!-- Booky: Karte bleibt stehen, auch wenn (noch) keine Liste ausgewählt ist – sonst verschwindet die Auswahl -->
   {#if source && (items.length || (source === 'booky' && parsed.length))}
     <div class="card stack">
-      <h2>{t('imp.preview', { n: items.length, source: app })}</h2>
+      <h2>{t('imp.preview', { n: source === 'booky' ? parsed.length : items.length, source: app })}</h2>
       <ul class="facts">
         <li>{t('imp.cRead', { n: counts.read })}</li>
         <li>{t('imp.cReading', { n: counts.reading })}</li>
@@ -277,7 +288,7 @@
     <div class="card stack">
       <h2>{t('imp.running')}</h2>
       <div class="bar"><span style="width: {(job.done / Math.max(1, total)) * 100}%"></span></div>
-      <p class="small muted">{t('imp.progress', { n: job.done, total })}{#if eta} · {t('imp.eta', { n: eta })}{/if}</p>
+      <p class="small muted">{t('imp.progress', { n: job.done, total })}{#if eta}{' '}· {t('imp.eta', { n: eta })}{/if}</p>
       <p class="note small">{t('imp.canClose')}</p>
       <div class="row"><button class="ghost danger" onclick={cancel}>{t('imp.cancel')}</button></div>
     </div>
@@ -348,9 +359,9 @@
   .bar span { display: block; height: 100%; background: var(--progress); transition: width 0.3s; }
   .conflicts { display: grid; gap: 0.7rem; }
   .cf { border-top: 1px solid var(--line); padding-top: 0.6rem; }
-  .cft { margin: 0 0 0.35rem; overflow-wrap: anywhere; }
+  .cft { margin: 0 0 0.35rem; overflow-wrap: anywhere; hyphens: auto; }
   .choices { display: grid; gap: 0.35rem; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
-  .choices label { display: flex; gap: 0.45rem; align-items: baseline; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; min-width: 0; }
+  .choices label { display: flex; gap: 0.45rem; align-items: baseline; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; hyphens: auto; min-width: 0; }
   .choices label.on { border-color: var(--accent); }
   .src { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); font-weight: 600; flex: none; }
   .note { margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--surface-2); color: var(--muted); }

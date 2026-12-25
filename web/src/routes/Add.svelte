@@ -105,6 +105,8 @@
     lookupIsbn = isbn;
     try {
       const r = await api.post<{ book: Book }>('/catalog/isbn', { isbn });
+      const mine = (await api.get<{ copies: Copy[] }>(`/books/${r.book.id}`)).copies.some(c => c.mine);
+      if (mine) { toast(t('scan.alreadyOwned', { title: r.book.title })); return; }
       await api.put(`/books/${r.book.id}/wishlist`, {});
       added = [r.book, ...added];
       scanOk++;
@@ -124,7 +126,8 @@
     // Schon bekannt (z. B. per Import ohne Exemplar)? Dann Lesestand und Daten übernehmen statt überschreiben
     const r = detail.reading;
     const known = r && (r.status !== 'unread' || r.favorite || r.progress) ? r : null;
-    copy = { ...copy, notes: '', readStatus: r?.status ?? 'unread', finishedAt: r?.status === 'read' && !r.finishedAt ? '' : r?.finishedAt ?? undefined };
+    // Format, Einband und Shop gelten für den ganzen Stapel – was nur zu einem Buch gehört, fängt leer an
+    copy = { ...copy, notes: '', durationMin: null, ownerUnsure: false, sprayedEdges: false, readStatus: r?.status ?? 'unread', finishedAt: r?.status === 'read' && !r.finishedAt ? '' : r?.finishedAt ?? undefined };
     selected = { book, owned: detail.copies.filter(c => c.mine).length, known };
   }
 
@@ -180,15 +183,29 @@
     const term = q.trim();
     clearTimeout(timer);
     if (tab !== 'search') return;
-    if (term.replace(/[-\s]/g, '').match(/^(97[89])?\d{9}[\dXx]$/)) return; // ISBN → per Enter nachschlagen
-    if (term.length < 3) { hits = null; return; }
+    // vollständige ISBN (getippt, eingefügt oder aus der Suche oben) → gleich nachschlagen, jede nur einmal
+    const isbn = isbnIn(term);
+    if (isbn) {
+      searching = false; hits = null;
+      if (isbn !== lastIsbn && !(isbn.length === 10 && /^97[89]/.test(isbn))) timer = setTimeout(() => { lastIsbn = isbn; lookup(isbn); }, 300);
+      return;
+    }
+    if (term.length < 3) { searching = false; hits = null; return; }
     timer = setTimeout(async () => {
       searching = true;
       try { await catalogSearch(term, r => { if (term === q.trim()) hits = r; }); }
       catch (e) { toastError(e); }
-      finally { searching = false; }
+      finally { if (term === q.trim()) searching = false; }
     }, 450);
   });
+  let lastIsbn = '';
+  /** ISBN-10/-13 mit gültiger Prüfziffer, sonst null */
+  function isbnIn(s: string) {
+    const d = s.replace(/[-\s]/g, '').toUpperCase();
+    if (/^97[89]\d{10}$/.test(d)) return [...d].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0) % 10 ? null : d;
+    if (/^\d{9}[\dX]$/.test(d)) return [...d].reduce((a, c, i) => a + (c === 'X' ? 10 : Number(c)) * (10 - i), 0) % 11 ? null : d;
+    return null;
+  }
 
   function searchSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -202,7 +219,12 @@
       try { await select((await api.get<{ book: Book }>(`/books/${h.bookId}`)).book); }
       catch (e) { toastError(e); }
       finally { busy = false; }
-    } else await lookup(h.isbn13);
+    } else if (h.isbn13) await lookup(h.isbn13);
+    else {
+      // Katalogeintrag ohne ISBN: nicht nachschlagbar, aber die Angaben taugen für das Formular
+      startManual();
+      manual = { ...manual, title: h.title, subtitle: h.subtitle ?? '', authors: h.authors.join(', '), publisher: h.publisher ?? '', year: h.year?.toString() ?? '' };
+    }
   }
 
   // ---------- Manuell ----------
@@ -316,7 +338,7 @@
       <div class="empty"><p>{t('add.noHits')}</p><button onclick={() => startManual()}>{t('add.enterManually')}</button></div>
     {:else if hits}
       <ul class="hits">
-        {#each hits as h (h.isbn13)}
+        {#each hits as h, i (`${h.isbn13 ?? h.title}-${i}`)}
           <li>
             <button class="hit" onclick={() => pickHit(h)} disabled={busy}>
               <Cover url={h.coverUrl} title={h.title} authors={h.authors} size="sm" />
@@ -327,7 +349,7 @@
                 <span class="muted small">{[h.publisher, h.year, h.isbn13].filter(Boolean).join(' · ')}</span>
                 {#if h.owners?.length}<span class="owners small"><Icon name="users" size={13} /> {t('req.ownedBy', { names: h.owners.map(o => o.displayName).join(', ') })}</span>{/if}
               </span>
-              {#if lookupIsbn === h.isbn13}<span class="spinner sm"></span>{/if}
+              {#if lookupIsbn && lookupIsbn === h.isbn13}<span class="spinner sm"></span>{/if}
             </button>
           </li>
         {/each}
@@ -380,7 +402,7 @@
         <p class="muted small">{selected.book.authors.join(', ')}</p>
         <p class="muted small">{[selected.book.publisher, selected.book.year, selected.book.pages && t('book.pagesShort', { n: selected.book.pages })].filter(Boolean).join(' · ')}</p>
         {#if selected.owned}<p class="chip accent">{t('add.owned', { n: selected.owned })}</p>{/if}
-        {#if selected.known}<p class="chip">{t('add.known', { s: labels.read[selected.known.status] })}{#if selected.known.finishedAt} · {fmtDate(selected.known.finishedAt)}{/if}</p>{/if}
+        {#if selected.known}<p class="chip">{t('add.known', { s: labels.read[selected.known.status] })}{#if selected.known.finishedAt}{' '}· {fmtDate(selected.known.finishedAt)}{/if}</p>{/if}
       </div>
     </div>
     <CopyForm bind:value={copy} />

@@ -3,6 +3,7 @@
   import { api } from '../lib/api.ts';
   import { i18n, t } from '../lib/i18n.svelte.ts';
   import { session } from '../lib/state.svelte.ts';
+  import Loading from '../components/Loading.svelte';
 
   /**
    * Impressum + Datenschutzerklärung, erzeugt aus den Angaben der betreibenden Person (Admin → Instanz).
@@ -36,7 +37,7 @@
   <h1>bookshelv – {de ? 'Impressum & Datenschutz' : 'Imprint & Privacy'}</h1>
 
   {#if !legal}
-    <div class="spinner"></div>
+    <Loading />
   {:else}
     <div class="card" id="impressum">
       <h2>{de ? 'Impressum' : 'Imprint'}</h2>
@@ -66,7 +67,7 @@
         {#if op.name}
           <p>{op.name}{#if op.org}, {op.org}{/if}{#if op.street}, {op.street}{/if}{#if op.city}, {op.city}{/if}{#if op.email}, <a href="mailto:{op.email}">{op.email}</a>{/if}</p>
         {:else}
-          <p>Die Person, die diese bookshelv-Instanz betreibt{#if legal.imprintUrl} (siehe <a href={legal.imprintUrl} target="_blank" rel="noopener">Impressum</a>){/if}.</p>
+          <p>Die Person, die diese bookshelv-Instanz betreibt{#if legal.imprintUrl}{' '}(siehe <a href={legal.imprintUrl} target="_blank" rel="noopener">Impressum</a>){/if}.</p>
         {/if}
 
         <h3>Kurz gesagt</h3>
@@ -93,7 +94,7 @@
         <h3>Buchdaten und Cover</h3>
         <p>Buchdaten und Cover stammen von der Deutschen Nationalbibliothek, von Open Library (Internet Archive, USA) und vom Katalog K10plus (Verbundzentrale des GBV, Göttingen){#if legal?.googleBooks}, auf dieser Instanz zusätzlich von Google Books (Google, USA) – Google fragt immer nur der Server an, nie dein Browser oder die App{/if}. Übermittelt werden nur ISBN bzw. Suchbegriff, nie dein Konto oder deine IP-Adresse.</p>
         <p><b>Im Browser</b> fragt <b>der Server</b> diese Kataloge für dich an – sie sehen also nicht deine IP-Adresse. Cover werden auf dem Server zwischengespeichert. Dein Browser verbindet sich mit keinem fremden Dienst; auch die Schriften werden von hier ausgeliefert.</p>
-        <p><b>In der App</b> (iPhone, iPad, Android) sucht dein Gerät selbst in den Katalogen und lädt die Vorschaubilder der Treffer direkt – das ist schneller und entlastet den Server. Dabei sehen die Kataloge die IP-Adresse deines Geräts. Mit Konto fragt die App gleichzeitig den Server {#if legal?.googleBooks}(der auch Google Books einbezieht) {/if}und zeigt die schnellere Antwort; der Server bekommt dafür den Suchbegriff und die ISBNs der Treffer, damit er dir auch Bücher zeigen kann, die in dieser Instanz schon erfasst sind, und wer im Freundeskreis sie hat. Übernimmst du ein Buch in dein Konto, schlägt der Server die ISBN nach und speichert das Cover.</p>
+        <p><b>In der App</b> (iPhone, iPad, Android) sucht dein Gerät selbst in den Katalogen und lädt die Vorschaubilder der Treffer direkt – das ist schneller und entlastet den Server. Dabei sehen die Kataloge die IP-Adresse deines Geräts. Mit Konto fragt die App gleichzeitig den Server {#if legal?.googleBooks}(der auch Google Books einbezieht){' '}{/if}und zeigt die schnellere Antwort; der Server bekommt dafür den Suchbegriff und die ISBNs der Treffer, damit er dir auch Bücher zeigen kann, die in dieser Instanz schon erfasst sind, und wer im Freundeskreis sie hat. Übernimmst du ein Buch in dein Konto, schlägt der Server die ISBN nach und speichert das Cover.</p>
 
         <h3>Cookies und Speicher im Browser</h3>
         <p>Für die Anmeldung setzen wir ein Sitzungs-Cookie (<code>bs_session</code>, gültig bis zu 60 Tage oder bis du dich abmeldest). Außerdem speichert dein Browser lokal Farbthema, Schrift und Sprache, dein zuletzt angemeldetes Konto (damit die App auch offline startet), offline gescannte ISBNs und offline vorgemerkte Änderungen sowie die zuletzt geladenen Seiten und Dateien der App (Service Worker), damit sie ohne Netz funktioniert. Das ist für den von dir gewünschten Dienst technisch erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG) – ein Cookie-Banner ist deshalb nicht nötig. Beim Abmelden wird der Zwischenspeicher geleert; den Rest kannst du über die Browser-Einstellungen („Website-Daten löschen“) entfernen.</p>
@@ -118,7 +119,7 @@
         {#if op.name}
           <p>{op.name}{#if op.org}, {op.org}{/if}{#if op.street}, {op.street}{/if}{#if op.city}, {op.city}{/if}{#if op.email}, <a href="mailto:{op.email}">{op.email}</a>{/if}</p>
         {:else}
-          <p>The person running this bookshelv instance{#if legal.imprintUrl} (see <a href={legal.imprintUrl} target="_blank" rel="noopener">imprint</a>){/if}.</p>
+          <p>The person running this bookshelv instance{#if legal.imprintUrl}{' '}(see <a href={legal.imprintUrl} target="_blank" rel="noopener">imprint</a>){/if}.</p>
         {/if}
         <h3>In short</h3>
         <ul>
@@ -165,7 +166,7 @@
   .legal .card { padding: 1rem 1.2rem; scroll-margin-top: 5rem; }
   .legal h2 { font-size: 1.15rem; margin: 0 0 0.4rem; }
   .legal h3 { font-size: 0.98rem; margin: 1rem 0 0.2rem; }
-  .legal p, .legal li { line-height: 1.6; margin: 0.35rem 0; overflow-wrap: anywhere; }
+  .legal p, .legal li { line-height: 1.6; margin: 0.35rem 0; overflow-wrap: anywhere; hyphens: auto; }
   .legal ul { padding-left: 1.2rem; margin: 0.3rem 0; }
   .back { justify-self: start; }
 </style>

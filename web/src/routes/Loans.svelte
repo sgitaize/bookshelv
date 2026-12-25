@@ -3,8 +3,10 @@
   import { toast, toastError } from '../lib/state.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { t, fmtDate, type Key } from '../lib/i18n.svelte.ts';
+  import { today } from '../lib/day.ts';
   import Cover from '../components/Cover.svelte';
   import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
 
   type Tab = 'lent' | 'borrowed' | 'history' | 'requests';
   let tab = $state<Tab>((router.query.get('tab') as Tab) ?? 'lent');
@@ -21,7 +23,6 @@
   // Anfragen: Annehmen mit optionalem Rückgabedatum
   let accepting = $state<number | null>(null);
   let acceptDue = $state('');
-  const today = () => new Date().toISOString().slice(0, 10);
   async function accept(r: LoanRequest) {
     try {
       await api.post(`/loan-requests/${r.id}/accept`, { dueAt: acceptDue || null });
@@ -70,7 +71,7 @@
   </div>
 
   {#if !data}
-    <div class="spinner"></div>
+    <Loading />
   {:else if tab === 'requests'}
     {#if !data.requests.incoming.length && !data.requests.outgoing.length}
       <p class="empty">{t('req.none')}</p>

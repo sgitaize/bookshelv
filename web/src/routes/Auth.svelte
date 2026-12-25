@@ -116,7 +116,7 @@
   {#if inApp()}
     <p class="center"><button class="ghost other" onclick={() => openAppPanel('switch')}>{t('auth.otherPlace', { host: publicHost() })}</button></p>
   {:else}
-    <p class="center muted small getapp">{t('appx.get')}: <a href="https://github.com/sgitaize/bookshelv/releases/latest/download/bookshelv.apk">{t('appx.android')}</a> · {t('appx.iosSoon')}</p>
+    <p class="center muted small getapp">{t('appx.get')}: <a href="https://github.com/sgitaize/bookshelv/releases/latest/download/bookshelv.apk">{t('appx.android')}</a> · <a href="https://apps.apple.com/de/app/bookshelv/id6823521958">{t('appx.ios')}</a></p>
   {/if}
 
   <footer class="muted small">

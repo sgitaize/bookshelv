@@ -3,6 +3,7 @@
   import { api, type Reading } from '../lib/api.ts';
   import { toastError } from '../lib/state.svelte.ts';
   import { t } from '../lib/i18n.svelte.ts';
+  import { today as todayIs } from '../lib/day.ts';
   import Sheet from './Sheet.svelte';
 
   // Begonnen/Gelesen am nachträglich ändern; just = gerade erst als gelesen markiert (anderer Titel)
@@ -11,7 +12,7 @@
   let started = $state('');
   let finished = $state('');
   let busy = $state(false);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = $derived(open ? todayIs() : '');
   const done = $derived(reading.status === 'read' || reading.status === 'dnf');
 
   $effect(() => { if (open) { started = reading.startedAt ?? ''; finished = reading.finishedAt ?? ''; } });

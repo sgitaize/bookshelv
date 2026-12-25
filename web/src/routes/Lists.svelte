@@ -7,6 +7,7 @@
   import Cover from '../components/Cover.svelte';
   import Sheet from '../components/Sheet.svelte';
   import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
 
   let lists = $state<ReadingListSummary[] | null>(null);
   let creating = $state(false);
@@ -30,7 +31,7 @@
   </div>
   <p class="muted">{t('list.intro')}</p>
   {#if lists === null}
-    <div class="spinner"></div>
+    <Loading />
   {:else if !lists.length}
     <p class="empty">{t('list.hint')}</p>
   {:else}
@@ -40,7 +41,7 @@
         <div class="section-head">
           <a class="lname" href="/lists/{l.id}">
             <h2>{l.name}</h2>
-            <span class="muted small">{tn('list.books', l.count)}{#if l.visibility === 'private' && !isLocal()} · {t('vis.private')}{/if}{#if l.owner} · {t('list.byOwner', { name: l.owner.displayName })}{:else if l.shared} · {t('list.sharedBadge')}{/if}</span>
+            <span class="muted small">{tn('list.books', l.count)}{#if l.visibility === 'private' && !isLocal()}{' '}· {t('vis.private')}{/if}{#if l.owner}{' '}· {t('list.byOwner', { name: l.owner.displayName })}{:else if l.shared}{' '}· {t('list.sharedBadge')}{/if}</span>
           </a>
           <a href="/lists/{l.id}" aria-label={l.name}><Icon name="arrow" size={22} /></a>
         </div>
@@ -76,9 +77,9 @@
 </Sheet>
 
 <style>
-  .lrow { padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
+  .lrow { min-width: 0; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
   .lrow:last-child { border-bottom: none; }
-  .lname { display: grid; gap: 0.1rem; min-width: 0; color: inherit; }
+  .lname { display: grid; flex: 1; gap: 0.1rem; min-width: 0; color: inherit; }
   .lname:hover { text-decoration: none; }
   .lname h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
   .more { display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 6px; background: var(--surface-2); color: var(--muted); font-weight: 600; }

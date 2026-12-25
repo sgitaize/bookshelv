@@ -1,8 +1,9 @@
 <script lang="ts">
   import { isLocal } from '../lib/state.svelte.ts';
-  import { api } from '../lib/api.ts';
+  import { api, type Loans } from '../lib/api.ts';
   import { session, toast, toastError } from '../lib/state.svelte.ts';
   import { t } from '../lib/i18n.svelte.ts';
+  import { today, inDays } from '../lib/day.ts';
   import Sheet from './Sheet.svelte';
 
   // Exemplar verleihen: an einen Nutzer der Instanz oder an jemanden ohne Konto (Name nur für den Verleiher)
@@ -16,22 +17,18 @@
   let name = $state('');
   let due = $state('');
   let note = $state('');
+  let names = $state<string[]>([]); // schon einmal verliehen an …
   let busy = $state(false);
 
   $effect(() => {
     if (copyId === null) return;
     borrower = ''; name = ''; due = ''; note = ''; handle = '';
+    api.get<Loans>('/loans').then(r => (names = r.names ?? [])).catch(() => {});
     // lokal (App ohne Konto) gibt es nur Namen
     if (isLocal()) { borrower = 'other'; return; }
     api.get<Person[]>('/users').then(r => (people = r.filter(p => p.id !== session.me?.id))).catch(toastError);
     api.get<typeof instances>('/federation/instances').then(r => (instances = r)).catch(() => {});
   });
-
-  function inDays(days: number) {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
-  }
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -71,7 +68,8 @@
       <label class="field">
         <span>{t('loan.name')}</span>
         <!-- svelte-ignore a11y_autofocus -->
-        <input bind:value={name} required maxlength="80" placeholder={t('loan.namePh')} autofocus={!isLocal()} />
+        <input bind:value={name} required maxlength="80" list="lend-names" autocomplete="off" placeholder={t('loan.namePh')} autofocus={!isLocal()} />
+        <datalist id="lend-names">{#each names as n}<option value={n}></option>{/each}</datalist>
         {#if !isLocal()}<small>{t('loan.nameHint')}</small>{/if}
       </label>
     {/if}
@@ -90,7 +88,7 @@
         <button type="button" class:active={due === inDays(30)} onclick={() => (due = inDays(30))}>{t('loan.in1m')}</button>
         <button type="button" class:active={due === inDays(91)} onclick={() => (due = inDays(91))}>{t('loan.in3m')}</button>
       </div>
-      <input type="date" bind:value={due} min={new Date().toISOString().slice(0, 10)} />
+      <input type="date" bind:value={due} min={today()} />
     </div>
     <label class="field"><span>{t('loan.note')}</span><input bind:value={note} maxlength="500" /></label>
     <button class="primary" disabled={busy}>{t('loan.lend')}</button>

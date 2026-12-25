@@ -11,6 +11,7 @@
   import Avatar from '../components/Avatar.svelte';
   import FriendButton from '../components/FriendButton.svelte';
   import { t, tn, i18n, fmtDate } from '../lib/i18n.svelte.ts';
+  import Loading from '../components/Loading.svelte';
 
   // ohne userId: eigenes Profil
   let { userId }: { userId?: number } = $props();
@@ -43,7 +44,7 @@
 </script>
 
 {#if !p}
-  <div class="spinner"></div>
+  <Loading />
 {:else}
   <section class="profile">
     <div class="bigav"><Avatar name={p.displayName || 'b'} url={p.avatarUrl} size={88} /></div>

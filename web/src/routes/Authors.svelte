@@ -6,6 +6,7 @@
   import { loadFollowed } from '../components/FollowAuthors.svelte';
   import Cover from '../components/Cover.svelte';
   import Icon from '../components/Icon.svelte';
+  import Loading from '../components/Loading.svelte';
 
   let data = $state<AuthorsPage | null>(null);
   let name = $state('');
@@ -32,7 +33,7 @@
   </form>
 
   {#if !data}
-    <div class="spinner"></div>
+    <Loading />
   {:else}
     {#if data.suggestions.length}
       <div class="sugg">
@@ -80,9 +81,9 @@
   .sugg .chip { display: inline-flex; align-items: center; gap: 0.25rem; cursor: pointer; }
   .author { padding: 0.9rem; display: grid; gap: 0.6rem; }
   .ahead { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
-  .ahead h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; min-width: 0; }
+  .ahead h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; hyphens: auto; min-width: 0; }
   .rels { display: grid; grid-auto-flow: column; grid-auto-columns: 100px; gap: 0.7rem; overflow-x: auto; padding-bottom: 0.3rem; scrollbar-width: thin; }
   .rel { display: grid; gap: 0.25rem; color: var(--text); align-content: start; }
   .rel:hover { text-decoration: none; }
-  .rt { font-size: 0.82rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .rt { font-size: 0.82rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
 </style>

@@ -52,7 +52,7 @@
     {#key channelsKey}<PushChannels />{/key}
     <h3>{t('admin.pushTitle')}</h3>
     <p class="muted small">{t('admin.pushInfo')}</p>
-    <label class="field"><span>{t('admin.pushoverToken')}{#if st.pushover} · {st.pushoverFromEnv ? t('admin.tokenEnv') : t('admin.tokenSet')}{/if}</span>
+    <label class="field"><span>{t('admin.pushoverToken')}{#if st.pushover}{' '}· {st.pushoverFromEnv ? t('admin.tokenEnv') : t('admin.tokenSet')}{/if}</span>
       {#if !st.pushoverFromEnv}
         <div class="row">
           <input class="grow" type="password" bind:value={pushover} maxlength="30" autocomplete="off" placeholder={st.pushover ? '••••••' : ''} />
@@ -61,7 +61,7 @@
         </div>
       {/if}
     </label>
-    <label class="field"><span>{t('admin.telegramToken')}{#if st.telegram} · {st.telegramFromEnv ? t('admin.tokenEnv') : t('admin.tokenSet')}{#if st.telegramBot} (@{st.telegramBot}){/if}{/if}</span>
+    <label class="field"><span>{t('admin.telegramToken')}{#if st.telegram}{' '}· {st.telegramFromEnv ? t('admin.tokenEnv') : t('admin.tokenSet')}{#if st.telegramBot}{' '}(@{st.telegramBot}){/if}{/if}</span>
       {#if !st.telegramFromEnv}
         <div class="row">
           <input class="grow" type="password" bind:value={telegram} autocomplete="off" placeholder={st.telegram ? '••••••' : '123456:ABC…'} />

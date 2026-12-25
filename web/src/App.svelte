@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import { router } from './lib/router.svelte.ts';
-  import { session, loadSession, loadInstance, toasts, toast, pollNotifications, isLocal } from './lib/state.svelte.ts';
+  import { session, loadSession, loadInstance, toasts, toast, dropToast, pollNotifications, isLocal } from './lib/state.svelte.ts';
   import { api } from './lib/api.ts';
   import Nav from './components/Nav.svelte';
   import Auth from './routes/Auth.svelte';
@@ -112,9 +112,9 @@
   {/if}
 {:else}
   <Nav />
-  {#if !net.online}<div class="offbar" role="status">{t('offline.bar')}{#if writes.items.length} {t('offline.barQueued', { n: writes.items.length })}{/if} <a href="/add">{t('offline.barScan')}</a></div>{/if}
+  {#if !net.online}<div class="offbar" role="status">{t('offline.bar')}{#if writes.items.length}{' '}{t('offline.barQueued', { n: writes.items.length })}{/if} <a href="/add">{t('offline.barScan')}</a></div>{/if}
   <main>
-    {#key router.path + router.query.toString()}
+    {#key `${router.path}?${router.query}#${router.visit}`}
       <div in:fly={{ y: 8, duration: 180 }}>
         {#if isLocal() && (router.path.startsWith('/people') || router.path.startsWith('/reads') || router.path === '/admin')}
           <!-- App ohne Konto: Freund*innen, Leserunden und Verwaltung gibt es erst mit einer Instanz -->
@@ -165,7 +165,10 @@
 
 <div class="toasts" aria-live="polite">
   {#each toasts as t (t.id)}
-    <div class="toast {t.kind}" transition:fly={{ y: 20, duration: 200 }}>{t.text}</div>
+    <div class="toast {t.kind}" transition:fly={{ y: 20, duration: 200 }}>
+      <span>{t.text}</span>
+      {#if t.action}<button onclick={() => { t.action!.run(); dropToast(t.id); }}>{t.action.label}</button>{/if}
+    </div>
   {/each}
 </div>
 
@@ -189,5 +192,9 @@
     padding: 0.75rem 1.1rem; border-radius: 12px; font-weight: 550;
     background: var(--text); color: var(--bg); box-shadow: var(--shadow); text-align: center;
   }
+  /* über einem offenen Dialog oben, sonst läge der Hinweis auf dessen Knöpfen */
+  :global(body:has(.sheet)) .toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+  .toast:has(button) { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; text-align: left; pointer-events: auto; }
+  .toast button { flex: none; padding: 0.4em 0.8em; background: transparent; color: inherit; border-color: currentColor; font-weight: 600; }
   .toast.error { background: var(--danger); color: #fff; }
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Leserunde zu einem Buch starten: Personen der Instanz auswählen, optional Notiz und Zieldatum
+  // Leserunde zu einem Buch starten: Freund*innen einladen, optional Notiz und Zieldatum
   import { api, type ListMember } from '../lib/api.ts';
-  import { session, toastError } from '../lib/state.svelte.ts';
+  import { toastError } from '../lib/state.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { t } from '../lib/i18n.svelte.ts';
   import Sheet from './Sheet.svelte';
@@ -17,7 +17,7 @@
   let busy = $state(false);
 
   $effect(() => {
-    if (open && !people) api.get<ListMember[]>('/users').then(r => (people = r.filter(p => p.id !== session.me?.id))).catch(e => { toastError(e); people = []; });
+    if (open && !people) api.get<ListMember[]>('/users').then(r => (people = r.filter(p => p.relation === 'friend'))).catch(e => { toastError(e); people = []; });
   });
   const shown = $derived((people ?? []).filter(p => !filter || `${p.displayName} ${p.username}`.toLowerCase().includes(filter.toLowerCase())));
   const toggle = (id: number) => (picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id]);
@@ -38,7 +38,7 @@
     {#if people === null}
       <div class="spinner"></div>
     {:else if !people.length}
-      <p class="muted">{t('list.memberNone')}</p>
+      <p class="muted">{t('reads.noFriends')} <a href="/people">{t('people.friends')} →</a></p>
     {:else}
       {#if people.length > 8}<input bind:value={filter} placeholder={t('reads.filterPeople')} />{/if}
       <div class="people">
@@ -62,5 +62,5 @@
   .person { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; min-width: 0; }
   .person.on { border-color: var(--accent); }
   .person input { width: auto; margin: 0; }
-  .nm { overflow-wrap: anywhere; min-width: 0; }
+  .nm { overflow-wrap: anywhere; hyphens: auto; min-width: 0; }
 </style>

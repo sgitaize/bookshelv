@@ -70,7 +70,7 @@
           <Avatar name={r.user.displayName} size={36} />
           <div class="who">
             <strong>{r.user.displayName}</strong>
-            <span class="muted small">{r.user.handle} · {ago(r.updatedAt)}{#if r.user.instance} · {t('review.remoteFrom', { instance: r.user.instance })}{/if}</span>
+            <span class="muted small">{r.user.handle} · {ago(r.updatedAt)}{#if r.user.instance}{' '}· {t('review.remoteFrom', { instance: r.user.instance })}{/if}</span>
           </div>
           {#if r.rating}<span class="rating"><Stars value={r.rating} size={15} /> {fmtRating(r.rating)}</span>{/if}
         </header>
@@ -93,7 +93,7 @@
       <a class="av" href={r.mine ? '/me' : `/people/${r.user.id}`}><Avatar name={r.user.displayName} url={r.user.avatarUrl} size={36} /></a>
       <div class="who">
         <a href={r.mine ? '/me' : `/people/${r.user.id}`}><strong>{r.mine ? t('review.you') : r.user.displayName}</strong></a>
-        <span class="muted small">{ago(r.updatedAt)}{#if r.visibility === 'private'} · {t('review.onlyYou')}{/if}</span>
+        <span class="muted small">{ago(r.updatedAt)}{#if r.visibility === 'private'}{' '}· {t('review.onlyYou')}{/if}</span>
       </div>
       {#if r.rating}<span class="rating"><Stars value={r.rating} size={15} /> {fmtRating(r.rating)}</span>{/if}
       {#if r.mine}<button class="icon ghost" onclick={() => (askReview = true)} aria-label={t('review.edit')}><Icon name="edit" size={16} /></button>{/if}
@@ -151,13 +151,13 @@
   .who { display: grid; flex: 1 1 8rem; min-width: 0; line-height: 1.3; }
   .who a { color: var(--text); }
   .rating { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; font-size: 0.9rem; }
-  .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; hyphens: auto; }
   .spoiler { justify-content: flex-start; background: var(--surface-2); font-weight: 500; }
   footer { display: flex; }
   footer .small { padding: 0.3em 0.5em; font-size: 0.85rem; color: var(--muted); }
   .comments { display: grid; gap: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.7rem; }
   .comment { position: relative; padding-right: 1.6rem; }
-  .comment p { margin: 0.1rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .comment p { margin: 0.1rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; hyphens: auto; }
   .cacts { position: absolute; right: 0; top: -0.2rem; display: flex; }
   .del { padding: 0.25rem; color: var(--muted); }
   .grow { flex: 1; min-width: 0; }

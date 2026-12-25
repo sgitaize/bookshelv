@@ -5,6 +5,7 @@
   import Avatar from '../components/Avatar.svelte';
   import FriendButton from '../components/FriendButton.svelte';
   import { t, tn } from '../lib/i18n.svelte.ts';
+  import Loading from '../components/Loading.svelte';
 
   type Person = { id: number; displayName: string; username: string; shelfVisible: boolean; copies: number | null; avatarUrl: string | null; relation: Relation };
   type Remote = { actorId: number; displayName: string; username: string; handle: string; instance: string; relation: Relation };
@@ -59,7 +60,7 @@
       <a class="who" href={me ? '/me' : `/people/${p.id}`}>
         <Avatar name={p.displayName} url={p.avatarUrl} size={44} />
         <span class="grow">
-          <strong>{p.displayName}{#if me} <span class="muted">{t('people.you')}</span>{/if}</strong>
+          <strong>{p.displayName}{#if me}{' '}<span class="muted">{t('people.you')}</span>{/if}</strong>
           <span class="muted small">@{p.username}</span>
         </span>
         {#if p.relation === 'friend' || me}<span class="muted small">{p.copies === null ? t('people.private') : tn('n.books', p.copies)}</span>{/if}
@@ -79,7 +80,7 @@
   {/snippet}
 
   {#if !people}
-    <div class="spinner"></div>
+    <Loading />
   {:else}
     {#if incoming.length || rgroup('incoming').length}
       <h2>{t('people.incoming')}</h2>
@@ -111,5 +112,5 @@
   .who:hover { text-decoration: none; }
   .person.locked { opacity: 0.75; }
   .grow { flex: 1; display: grid; min-width: 0; }
-  .grow strong, .grow span { overflow-wrap: anywhere; }
+  .grow strong, .grow span { overflow-wrap: anywhere; hyphens: auto; }
 </style>

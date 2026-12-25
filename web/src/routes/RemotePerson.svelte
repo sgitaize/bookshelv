@@ -6,6 +6,7 @@
   import Cover from '../components/Cover.svelte';
   import FriendButton from '../components/FriendButton.svelte';
   import { t, tn, type Key } from '../lib/i18n.svelte.ts';
+  import Loading from '../components/Loading.svelte';
 
   let { id }: { id: number } = $props();
   type Card = { actorId: number; displayName: string; username: string; handle: string; instance: string; relation: Relation };
@@ -29,7 +30,7 @@
 </script>
 
 {#if !card}
-  <div class="spinner"></div>
+  <Loading />
 {:else}
   <section class="stack">
     <div class="head">
@@ -43,7 +44,7 @@
     {:else if shelfError}
       <p class="muted center">{t('remote.unreachable')}</p>
     {:else if !shelf}
-      <div class="spinner"></div>
+      <Loading />
     {:else if !shelf.visible}
       <p class="muted center">{t('profile.private')}</p>
     {:else}
@@ -55,7 +56,7 @@
           <svelte:element this={h ? 'a' : 'div'} class="item" href={h}>
             <Cover url={c.book.coverUrl} title={c.book.title} authors={c.book.authors} />
             <span class="title">{c.book.title}</span>
-            <span class="muted small">{t(`read.${c.readStatus}` as Key)}{#if c.format !== 'print'} · {t(`format.${c.format}` as Key)}{/if}</span>
+            <span class="muted small">{t(`read.${c.readStatus}` as Key)}{#if c.format !== 'print'}{' '}· {t(`format.${c.format}` as Key)}{/if}</span>
           </svelte:element>
         {/each}
       </div>
@@ -65,11 +66,11 @@
 
 <style>
   .head { display: grid; justify-items: center; text-align: center; gap: 0.3rem; }
-  .head h1 { margin: 0.4rem 0 0; font-size: 1.3rem; overflow-wrap: anywhere; }
-  .head p { margin: 0; overflow-wrap: anywhere; }
+  .head h1 { margin: 0.4rem 0 0; font-size: 1.3rem; overflow-wrap: anywhere; hyphens: auto; }
+  .head p { margin: 0; overflow-wrap: anywhere; hyphens: auto; }
   .center { text-align: center; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(110px, 30%), 1fr)); gap: 1rem 0.7rem; }
   .item { display: grid; gap: 0.25rem; align-content: start; color: var(--text); min-width: 0; }
   .item:hover { text-decoration: none; }
-  .title { font-size: 0.85rem; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .title { font-size: 0.85rem; font-weight: 500; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>
