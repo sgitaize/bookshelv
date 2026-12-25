@@ -8,11 +8,12 @@ export type ImportItem = {
   rating?: number | null; review?: string | null; spoiler?: boolean; finishedAt?: string | null; addedAt?: string | null;
   owned?: boolean; format?: 'print' | 'ebook' | 'audio'; formats?: string[]; binding?: 'paperback' | 'hardcover' | null; startedAt?: string | null;
   lists?: (string | ListRef)[]; resolve?: string[]; favorite?: boolean; wishlist?: boolean; dateUnknown?: boolean;
-  /** weitere Lektüren, Stimmungen und Tempo (StoryGraph, eigener Export) */
-  app?: { rereads?: { startedAt: string | null; finishedAt: string | null; rating: null }[]; moods?: string[]; pace?: string | null };
+  /** weitere Lektüren, Stimmungen und Tempo (StoryGraph, eigener Export); Buchangaben ergänzen nur, was dem Katalog fehlt */
+  app?: BookDetails & { rereads?: { startedAt: string | null; finishedAt: string | null; rating: null }[]; moods?: string[]; pace?: string | null };
   /** nur Booky, nur im Browser: alle Listen des Buchs (für die Auswahl je Liste), wird vor dem Hochladen entfernt */
   booky?: { key: string; refs: (ListRef & { std?: string })[] };
 };
+export type BookDetails = { pages?: number; year?: number; publisher?: string; series?: string; seriesIndex?: number };
 export type ListRef = { name: string; createdAt?: string | null; addedAt?: string | null };
 
 export type ImportSource = 'goodreads' | 'storygraph' | 'booky' | 'bookshelv' | 'generic';
@@ -86,6 +87,24 @@ const authorsOf = (...vals: (string | undefined)[]) =>
 const stripHtml = (v: string | undefined) =>
   (v ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim() || null;
 
+/** Seiten, Jahr und Verlag aus der Zeile – sonst hätte ein Buch ohne Katalogtreffer keine Seitenzahl (und keinen Fortschritt nach Seiten) */
+const DETAILS = {
+  pages: ['pages', 'number of pages', 'seiten', 'seitenzahl', 'seitenanzahl', 'page count', 'pagecount'],
+  year: ['year', 'year published', 'original publication year', 'erscheinungsjahr', 'jahr', 'publication year'],
+  publisher: ['publisher', 'verlag']
+};
+function detailsOf(get: (name: string) => string | undefined): BookDetails {
+  const first = (names: string[]) => names.map(get).find(v => v) ?? '';
+  const pages = Number(first(DETAILS.pages)), year = Number(first(DETAILS.year)), publisher = first(DETAILS.publisher);
+  return {
+    ...(Number.isInteger(pages) && pages > 0 && pages <= 20000 ? { pages } : {}),
+    ...(Number.isInteger(year) && year >= 1000 && year <= 2100 ? { year } : {}),
+    ...(publisher ? { publisher } : {})
+  };
+}
+/** app-Teil nur mitschicken, wenn etwas drinsteht */
+const appOf = (app: NonNullable<ImportItem['app']>) => (Object.keys(app).length ? { app } : {});
+
 export function detect(header: string[]): ImportSource {
   const h = header.map(x => x.trim().toLowerCase());
   if (h.includes('exclusive shelf')) return 'goodreads';
@@ -106,12 +125,16 @@ export function convert(rows: string[][]): { source: ImportSource; items: Import
   const scale = ratingScale(data, mapping.rating);
 
   const items = data.map((r): ImportItem | null => {
+    const details = detailsOf(name => get(r, name));
     if (source === 'goodreads') {
       const shelf = get(r, 'exclusive shelf');
       const binding = (get(r, 'binding') ?? '').toLowerCase();
       const ebook = /kindle|ebook|e-book|digital/.test(binding);
       const audio = /audio|hörbuch|mp3/.test(binding);
+      // „Dune (Dune Chronicles, #1)“
+      const series = (get(r, 'title') ?? '').match(/\(([^()#;]*[^()#;,\s]),?\s*#(\d+(?:\.\d+)?)[^()]*\)\s*$/);
       return {
+        ...appOf({ ...details, ...(series ? { series: series[1].trim(), seriesIndex: Number(series[2]) } : {}) }),
         isbn: isbnOf(get(r, 'isbn13')) ?? isbnOf(get(r, 'isbn')),
         // Reihenangabe "(Dune, #1)" am Ende entfernen
         title: (get(r, 'title') ?? '').replace(/\s*\([^()]*#\d+(\.\d+)?\)\s*$/, ''),
@@ -144,7 +167,7 @@ export function convert(rows: string[][]): { source: ImportSource; items: Import
         startedAt: first?.startedAt ?? null,
         finishedAt: first?.finishedAt ?? dateOf(get(r, 'last date read')),
         lists: split(get(r, 'tags'), /,/),
-        ...(again.length || moods.length || pace ? { app: { rereads: again, moods, pace } } : {}),
+        ...appOf({ ...details, ...(again.length || moods.length || pace ? { rereads: again, moods, pace } : {}) }),
         addedAt: dateOf(get(r, 'date added')),
         owned: (get(r, 'owned?') ?? '').toLowerCase() === 'yes',
         format: format === 'digital' ? 'ebook' : format === 'audio' ? 'audio' : 'print',
@@ -152,7 +175,8 @@ export function convert(rows: string[][]): { source: ImportSource; items: Import
       };
     }
     const it = fromMapping(r, mapping, scale);
-    if (!it || source !== 'bookshelv') return it;
+    if (!it) return it;
+    if (source !== 'bookshelv') return { ...it, ...appOf(details) };
     // eigener Export: mehrere Ausgaben, Einband, Wunschliste und weitere Lektüren stehen in eigenen Spalten
     const formats = split(get(r, 'format'), /\+/), again = periodsOf(get(r, 'rereads'));
     const moods = split(get(r, 'moods'), /;/), pace = get(r, 'pace') || null;
@@ -163,7 +187,7 @@ export function convert(rows: string[][]): { source: ImportSource; items: Import
       binding: (['paperback', 'hardcover'] as const).find(b => b === get(r, 'binding')) ?? null,
       status: it.status === 'unread' && !it.owned && get(r, 'wishlist') === 'yes' ? 'want' : it.status,
       wishlist: get(r, 'wishlist') === 'yes', favorite: get(r, 'favorite') === 'yes',
-      ...(again.length || moods.length || pace ? { app: { rereads: again, moods, pace } } : {})
+      ...appOf({ ...details, ...(again.length || moods.length || pace ? { rereads: again, moods, pace } : {}) })
     };
   });
   return { source, items: items.filter((x): x is ImportItem => !!x && !!(x.title || x.isbn)) };
@@ -266,9 +290,13 @@ export function fromMapping(r: string[], m: Mapping, scale = 5): ImportItem | nu
 
 /** Beliebige CSV mit vom Nutzer angepasster Zuordnung umwandeln */
 export function convertMapped(rows: string[][], m: Mapping): ImportItem[] {
-  const [, ...data] = rows;
+  const [header, ...data] = rows;
   const scale = ratingScale(data, m.rating);
-  return data.map(r => fromMapping(r, m, scale)).filter((x): x is ImportItem => !!x);
+  const names = header.map(h => h.trim().toLowerCase());
+  return data.flatMap(r => {
+    const it = fromMapping(r, m, scale);
+    return it ? [{ ...it, ...appOf(detailsOf(name => r[names.indexOf(name)]?.trim())) }] : [];
+  });
 }
 
 // ---------- Booky ----------

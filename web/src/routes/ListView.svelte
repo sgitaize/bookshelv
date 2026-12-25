@@ -2,7 +2,7 @@
   import { publicOrigin } from '../lib/app.svelte.ts';
   import { isLocal } from '../lib/state.svelte.ts';
   import { api, labels, type BookBrief, type ReadingList, type ListVisibility, type ListMember } from '../lib/api.ts';
-  import { session, toast, toastError } from '../lib/state.svelte.ts';
+  import { session, toast, toastError, copyText } from '../lib/state.svelte.ts';
   import Avatar from '../components/Avatar.svelte';
   import { router } from '../lib/router.svelte.ts';
   import { t, tn, fmtDate } from '../lib/i18n.svelte.ts';
@@ -75,8 +75,7 @@
   async function shareLink() {
     const url = `${publicOrigin()}/lists/${id}`;
     if (navigator.share) { try { await navigator.share({ title: l!.name, url }); return; } catch { /* abgebrochen → kopieren */ } }
-    await navigator.clipboard.writeText(url);
-    toast(t('invite.copied'));
+    await copyText(url, t('invite.copied'));
   }
 
   async function add(b: BookBrief) {

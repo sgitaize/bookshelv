@@ -27,6 +27,8 @@ const storygraph = 'Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date 
   + 'Das Alphabet der Knochen,Louise Welsh,,9783442476336,paperback,read,2025/05/01,2025/06/10,2025/06/01-2025/06/10,1,dark,medium,Plot,,,,,3.5,"Düster, gut",,,,Yes\n'
   + 'Frühling,Iwan Bunin,,9783596906383,digital,did-not-finish,2025/05/02,,,0,,,,,,,,,,,,,No\n';
 let sg = convert(parseCsv(storygraph));
+check('goodreads page count, year, publisher', g.items[1].app.pages === 800 && g.items[1].app.year > 1900 && g.items[1].app.publisher === 'Heyne' && !g.items[1].app.series, JSON.stringify(g.items[1]));
+check('generic page count', convert(parseCsv('Titel;Seiten;Verlag\nX;321;Y\n')).items[0].app.pages === 321 && !convert(parseCsv('Titel;Seiten\nX;\n')).items[0].app);
 check('storygraph detected', sg.source === 'storygraph' && sg.items.length === 2);
 check('storygraph fields', sg.items[0].rating === 3.5 && sg.items[0].owned && sg.items[0].binding === 'paperback' && sg.items[0].finishedAt === '2025-06-10');
 check('storygraph dnf ebook', sg.items[1].status === 'dnf' && sg.items[1].format === 'ebook');

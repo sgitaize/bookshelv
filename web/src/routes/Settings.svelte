@@ -1,7 +1,7 @@
 <script lang="ts">
   import { forgetMe } from '../lib/offline.svelte.ts';
   import { api, inviteUrl, NOTE_TAGS, type Invite } from '../lib/api.ts';
-  import { session, loadSession, toast, toastError, isLocal, loadAvoid } from '../lib/state.svelte.ts';
+  import { session, loadSession, toast, toastError, copyText, isLocal, loadAvoid } from '../lib/state.svelte.ts';
   import { app, inApp, openAppPanel, publicHost } from '../lib/app.svelte.ts';
   import { offlineSync, syncNow } from '../lib/prefetch.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
@@ -127,8 +127,7 @@
       try { await navigator.share({ title: t('invite.shareTitle'), text: t('invite.shareText'), url }); return; }
       catch { /* abgebrochen → kopieren */ }
     }
-    await navigator.clipboard.writeText(url);
-    toast(t('invite.copied'));
+    await copyText(url, t('invite.copied'));
   }
 
   async function revoke(i: Invite) {

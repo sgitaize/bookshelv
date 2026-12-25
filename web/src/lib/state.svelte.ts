@@ -92,6 +92,19 @@ export function dropToast(id: number) {
 }
 
 // offline vorgemerkt ist kein Fehler → normaler Hinweis
+/** In die Zwischenablage; verweigert der Browser das (Safari nach einer Serverabfrage), der alte Weg – sonst ehrlich melden */
+export async function copyText(text: string, done: string) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const el = document.createElement('textarea');
+    el.value = text; el.readOnly = true; el.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.append(el); el.select();
+    try { ok = document.execCommand('copy'); } catch { /* geht auch nicht */ }
+    el.remove();
+  }
+  if (ok) toast(done); else toast(t('common.copyFailed'), 'error');
+}
+
 export function toastError(e: unknown) {
   if (e instanceof QueuedError) return toast(e.message);
   const text = isNetworkError(e) ? t('common.offlineError') : e instanceof Error ? e.message : String(e);

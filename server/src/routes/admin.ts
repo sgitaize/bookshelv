@@ -53,6 +53,7 @@ adminRoutes.patch('/users/:id', async c => {
   const b = await body(c);
   if (id === me.id && (b.isAdmin === false || b.disabled === true))
     throw new HTTPException(400, { message: 'Du kannst dich nicht selbst entmachten oder sperren' });
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) throw notFound('Konto');
   if (typeof b.isAdmin === 'boolean') db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(b.isAdmin ? 1 : 0, id);
   if (typeof b.disabled === 'boolean') {
     db.prepare('UPDATE users SET disabled = ? WHERE id = ?').run(b.disabled ? 1 : 0, id);

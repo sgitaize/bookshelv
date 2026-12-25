@@ -40,6 +40,7 @@ node picks.mjs
 node safety.mjs
 node logic.mjs
 node security.mjs
+node account.mjs
 # Föderation: zwei weitere frische Instanzen
 FA=$(mktemp -d); FB=$(mktemp -d)
 for d in "$FA" "$FB"; do cp -r ../dist/package.json ../dist/public "$d/"; cp "${SERVER_JS:-../dist/server.js}" "$d/server.js"; done
@@ -54,7 +55,7 @@ node federation.mjs "$FA" "$FB"
 node app.mjs
 
 # Offline-Modus im Browser (auch einzeln: tests/run.sh --offline)
-if [ "${1:-}" = "--ui" ] || [ "${1:-}" = "--offline" ]; then node offline.mjs; node finish-review.mjs; node ui.mjs; node flow.mjs; fi
+if [ "${1:-}" = "--ui" ] || [ "${1:-}" = "--offline" ]; then node offline.mjs; node finish-review.mjs; node ui.mjs; node flow.mjs; node flow2.mjs; fi
 if [ "${1:-}" = "--ui" ]; then
   # DE und EN parallel (eigene Browser); ONLY=/settings,/stats prüft nur diese Seiten
   node overflow.mjs "$T" "${SHOTS:-}" & OD=$!

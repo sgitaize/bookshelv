@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, inviteUrl, type Invite } from '../lib/api.ts';
-  import { session, toast, toastError, instance } from '../lib/state.svelte.ts';
+  import { session, toast, toastError, copyText, instance } from '../lib/state.svelte.ts';
   import Icon from '../components/Icon.svelte';
   import FederationAdmin from '../components/FederationAdmin.svelte';
   import ReportsAdmin from '../components/ReportsAdmin.svelte';
@@ -83,8 +83,7 @@
   async function invite() {
     try {
       const r = await api.post<{ token: string }>('/invites', {});
-      await navigator.clipboard.writeText(inviteUrl(r.token)).catch(() => {});
-      toast(t('admin.inviteCopied'));
+      await copyText(inviteUrl(r.token), t('admin.inviteCopied'));
       await load();
     } catch (e) { toastError(e); }
   }
@@ -220,7 +219,7 @@
     <p>{t('admin.newPw', { n: resetFor.name })}</p>
     <code>{resetFor.password}</code>
     <div class="row">
-      <button onclick={() => navigator.clipboard.writeText(resetFor!.password).then(() => toast(t('common.copied')))}>{t('common.copy')}</button>
+      <button onclick={() => copyText(resetFor!.password, t('common.copied'))}>{t('common.copy')}</button>
       <button class="primary" onclick={() => (resetFor = null)}>{t('common.done')}</button>
     </div>
   </div>
