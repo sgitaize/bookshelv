@@ -7,12 +7,14 @@
 # (VPS: /root/workspace/scratch/build-libnode*.sh) und mit LIBNODE16K=<ordner mit arm64-v8a/ x86_64/> darüberlegen.
 set -euo pipefail
 NODE_VER=v18.20.4
+NODE_SHA256=bd7321eaa1a7602fbe0bb87302df2d79d87835cf4363fbdd17c350dbb485c2af
 SQLITE_YEAR=2025
 SQLITE_VER=3500400
 cd "$(dirname "$0")/../app"
 if [ ! -f libnode/bin/arm64-v8a/libnode.so ]; then
   rm -rf libnode && mkdir -p libnode && cd libnode
   curl -fL -o nm.zip "https://github.com/nodejs-mobile/nodejs-mobile/releases/download/$NODE_VER/nodejs-mobile-$NODE_VER-android.zip"
+  echo "$NODE_SHA256  nm.zip" | shasum -a 256 -c - || { rm nm.zip; exit 1; }
   unzip -q nm.zip && rm nm.zip
   # Archiv enthält einen Ordner auf oberster Ebene → flach ziehen
   top=$(ls -d */ | head -1); if [ ! -d bin ] && [ -n "$top" ]; then mv "$top"* . && rmdir "$top"; fi

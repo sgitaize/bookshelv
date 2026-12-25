@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { db, tx } from '../db.ts';
 import { config } from '../config.ts';
 import {
   hashPassword, verifyPassword, validateCredentials, startSession, endSession, requireUser,
-  countLoginAttempt, randomToken, type User
+  countLoginAttempt, needsRehash, wastePasswordCheck, randomToken, type User
 } from '../auth.ts';
 import { router, body, str, idParam, notFound } from '../util.ts';
+import { clientIp } from '../net.ts';
 import { anonymizeBorrower } from './loans.ts';
 import { notify } from '../notify.ts';
 import { befriend } from '../friends.ts';
@@ -81,13 +83,14 @@ authRoutes.post('/setup', async c => {
 
 authRoutes.post('/login', async c => {
   const b = await body(c);
-  const ip = c.req.header('x-forwarded-for')?.split(',')[0] ?? 'local';
-  const succeeded = countLoginAttempt(ip, String(b.username));
+  const succeeded = countLoginAttempt(clientIp(c), String(b.username));
   const row = db.prepare('SELECT id, pw_hash, disabled FROM users WHERE username = ?').get(String(b.username ?? '')) as
     { id: number; pw_hash: string; disabled: number } | undefined;
-  const ok = row && !row.disabled && typeof b.password === 'string' && await verifyPassword(b.password, row.pw_hash);
-  if (!ok) throw new HTTPException(401, { message: 'Anmeldename oder Passwort falsch' });
+  const password = typeof b.password === 'string' ? b.password.slice(0, 1000) : '';
+  const ok = row && !row.disabled ? await verifyPassword(password, row.pw_hash) : await wastePasswordCheck(password);
+  if (!ok || !row) throw new HTTPException(401, { message: 'Anmeldename oder Passwort falsch' });
   succeeded();
+  if (needsRehash(row.pw_hash)) db.prepare('UPDATE users SET pw_hash = ? WHERE id = ? AND pw_hash = ?').run(await hashPassword(password), row.id, row.pw_hash);
   startSession(c, row.id);
   return c.json({ ok: true });
 });
@@ -118,12 +121,18 @@ authRoutes.patch('/me', async c => {
   return c.json({ ok: true });
 });
 
+/** Passwort einer angemeldeten Person prüfen – mit derselben Bremse wie beim Anmelden (fremdes, entsperrtes Gerät) */
+async function confirmPassword(c: Context, u: User, password: unknown, message: string) {
+  const succeeded = countLoginAttempt(clientIp(c), u.username);
+  const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(u.id) as { pw_hash: string };
+  if (typeof password !== 'string' || !await verifyPassword(password, row.pw_hash)) throw new HTTPException(403, { message });
+  succeeded();
+}
+
 authRoutes.post('/me/password', async c => {
   const u = requireUser(c);
   const b = await body(c);
-  const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(u.id) as { pw_hash: string };
-  if (typeof b.current !== 'string' || !await verifyPassword(b.current, row.pw_hash))
-    throw new HTTPException(403, { message: 'Aktuelles Passwort falsch' });
+  await confirmPassword(c, u, b.current, 'Aktuelles Passwort falsch');
   const { password } = validateCredentials(u.username, b.password);
   db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(await hashPassword(password), u.id);
   // andere Geräte abmelden, aktuelle Sitzung neu starten
@@ -178,9 +187,7 @@ authRoutes.get('/me/export', c => {
 authRoutes.delete('/me', async c => {
   const u = requireUser(c);
   const b = await body(c);
-  const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(u.id) as { pw_hash: string };
-  if (typeof b.password !== 'string' || !await verifyPassword(b.password, row.pw_hash))
-    throw new HTTPException(403, { message: 'Passwort falsch' });
+  await confirmPassword(c, u, b.password, 'Passwort falsch');
   if (u.is_admin && (db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 AND disabled = 0').get() as { n: number }).n <= 1)
     throw new HTTPException(409, { message: 'Du bist der einzige Admin – ernenne zuerst einen anderen Admin' });
   endSession(c);
@@ -252,9 +259,12 @@ function checkSignupRate(ip: string, invited: boolean) {
 
 authRoutes.post('/register', async c => {
   const b = await body(c);
-  const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+  const ip = clientIp(c);
   checkSignupRate(ip, !!b.token);
   const { username, password } = validateCredentials(b.username, b.password);
+  // vor dem teuren Passwort-Hash: wer gar nicht darf, soll den Server nicht rechnen lassen (endgültig prüft die Transaktion)
+  if (b.token ? !findInvite(String(b.token)) : !openRegistration())
+    throw new HTTPException(403, { message: b.token ? 'Einladung ungültig oder abgelaufen' : 'Registrierung nur mit Einladung' });
   const hash = await hashPassword(password);
   const id = tx(() => {
     const inv = b.token ? findInvite(String(b.token)) : undefined;

@@ -36,6 +36,7 @@ async function verified(c: Context): Promise<{ inst: Instance | null; origin: st
   if (!origin) throw new HTTPException(400, { message: 'Absender fehlt' });
   let msg: Msg;
   try { msg = JSON.parse(raw); } catch { throw new HTTPException(400, { message: 'Ungültige Anfrage (JSON erwartet)' }); }
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) throw new HTTPException(400, { message: 'Ungültige Anfrage (JSON erwartet)' });
   const inst = getInstanceByUrl(origin) ?? null;
   if (inst && !verify(raw, c.req.header('x-bs-date'), c.req.header('x-bs-signature'), inst.public_key))
     throw new HTTPException(401, { message: 'Signatur ungültig' });
@@ -49,7 +50,7 @@ federationRoutes.post('/fed/inbox', async c => {
   if (msg.type === 'LinkRequest') {
     if (inst?.status === 'linked') return c.json({ ok: true });
     // Schlüssel von der behaupteten Absender-URL holen, damit sich niemand als andere Instanz ausgibt
-    const info = await fetchInfo(origin);
+    const info = await fetchInfo(origin, inst?.status !== 'pending_out');
     if (!info || !verify(raw, c.req.header('x-bs-date'), c.req.header('x-bs-signature'), info.publicKey))
       throw new HTTPException(401, { message: 'Signatur ungültig' });
     if (inst?.status === 'pending_out') {
@@ -102,6 +103,7 @@ federationRoutes.post('/fed/inbox', async c => {
       if (!borrower) throw new HTTPException(404, { message: 'Konto nicht gefunden' });
       const actor = upsertActor(inst.id, msg.lender);
       const l = msg.loan ?? {};
+      if (!Number.isInteger(l.id)) throw new HTTPException(400, { message: 'Ungültige ID' });
       const isbn = msg.book?.isbn13 ? normalizeIsbn(String(msg.book.isbn13)) : null;
       const existing = db.prepare('SELECT id, due_at FROM remote_loans WHERE instance_id = ? AND remote_id = ?').get(inst.id, l.id) as { id: number; due_at: string | null } | undefined;
       db.prepare(`

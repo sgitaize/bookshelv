@@ -3,6 +3,7 @@ import path from 'node:path';
 import { HTTPException } from 'hono/http-exception';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
+import { bodyLimit } from 'hono/body-limit';
 import { config } from './config.ts';
 import { loadUser } from './auth.ts';
 import { coverPath } from './catalog.ts';
@@ -50,6 +51,19 @@ app.use(secureHeaders({
 }));
 app.use('/api/*', csrf());
 app.use('/api/*', loadUser);
+/**
+ * Größte Anfrage: ohne Anmeldung klein, mit Anmeldung so viel, wie Bilder brauchen; Importe bringen ganze Bibliotheken
+ * samt Covern mit. Ohne Grenze könnte jede*r den Speicher füllen (nicht jede Instanz hat einen Proxy davor, der begrenzt).
+ */
+const MB = 1024 * 1024;
+const limitTo = (maxSize: number) => bodyLimit({ maxSize, onError: c => c.json({ error: translate('Zu groß', c.req.header('x-lang')) }, 413) });
+const small = limitTo(64 * 1024), fed = limitTo(256 * 1024), normal = limitTo(4 * MB), large = limitTo(64 * MB);
+app.use('/api/*', (c, next) => {
+  const p = c.req.path;
+  if (/^\/api\/(login|register|setup|logout)$/.test(p)) return small(c, next);
+  if (p.startsWith('/api/fed/')) return fed(c, next);
+  return c.get('user') && p.startsWith('/api/imports') ? large(c, next) : c.get('user') ? normal(c, next) : small(c, next);
+});
 app.use('/api/*', withToday);
 app.use('/api/*', localGuard);
 
@@ -127,9 +141,11 @@ app.get('/covers/:name', c => {
 });
 
 app.get('*', c => {
-  const rel = path.normalize(decodeURIComponent(c.req.path)).replace(/^(\.\.[/\\])+/, '');
+  let wanted: string;
+  try { wanted = decodeURIComponent(c.req.path); } catch { return c.text('Bad Request', 400); }
+  const rel = path.normalize(wanted).replace(/^(\.\.[/\\])+/, '');
   const file = path.join(config.publicDir, rel);
-  if (file.startsWith(config.publicDir) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+  if (!wanted.includes('\0') && file.startsWith(config.publicDir + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
     const immutable = rel.startsWith('/assets/');
     return sendFile(file, immutable ? 'public, max-age=31536000, immutable' : 'no-cache');
   }

@@ -7,8 +7,8 @@ import { db } from './db.ts';
 import { config } from './config.ts';
 
 const scrypt = promisify(crypto.scrypt) as (pw: string, salt: Buffer, len: number, opts: crypto.ScryptOptions) => Promise<Buffer>;
-// N=2^15 → 32 MB pro Hash: sicher genug, aber schonend für Shared Hosting
-const SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+// N=2^15, p=3 (OWASP-Empfehlung): 32 MB pro Hash, bleibt damit auch auf kleinen Servern bezahlbar
+const SCRYPT = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const COOKIE = 'bs_session';
 
 export type User = {
@@ -36,6 +36,16 @@ export async function verifyPassword(pw: string, stored: string): Promise<boolea
     N: Number(N), r: Number(r), p: Number(p), maxmem: SCRYPT.maxmem
   });
   return crypto.timingSafeEqual(expected, actual);
+}
+
+/** Hash mit älteren (schwächeren) Einstellungen? Dann beim nächsten Anmelden erneuern */
+export const needsRehash = (stored: string) => !stored.startsWith(`scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$`);
+
+let dummy: Promise<string> | null = null;
+/** Genauso lange rechnen wie bei einem echten Konto – sonst verrät die Antwortzeit, welche Anmeldenamen es gibt */
+export async function wastePasswordCheck(pw: string): Promise<false> {
+  await verifyPassword(pw, await (dummy ??= hashPassword(randomToken())));
+  return false;
 }
 
 export function randomToken(bytes = 24): string {
@@ -124,25 +134,27 @@ export function requireAdmin(c: Context): User {
 
 /**
  * Einfache Bremse gegen Passwort-Raten (pro Prozess; reicht für einen Freundeskreis): je Adresse und Konto 5 Versuche,
- * je Konto über alle Adressen 30 (die Adresse lässt sich fälschen), jeweils bis 5 Minuten nach dem letzten Fehlversuch.
+ * je Konto über alle Adressen 30, je Adresse über alle Konten 50 (ein Passwort an vielen Konten probieren), jeweils bis 5 Minuten nach dem letzten Fehlversuch.
  * Gezählt wird vor der Passwortprüfung – sonst rutschen gleichzeitige Versuche durch.
  */
 const WINDOW = 5 * 60_000;
 const attempts = new Map<string, { count: number; until: number }>();
 /** Versuch anmelden; zurück kommt, was bei richtigem Passwort aufzurufen ist */
 export function countLoginAttempt(ip: string, username: string): () => void {
-  const now = Date.now(), name = username.toLowerCase();
+  const now = Date.now(), name = username.toLowerCase().slice(0, 64);
   if (attempts.size > 5000) for (const [k, a] of attempts) if (a.until <= now) attempts.delete(k);
-  const keys = [[`${ip}|${name}`, 5], [`|${name}`, 30]] as const;
+  const keys = [[`${ip}|${name}`, 5], [`|${name}`, 30], [`${ip}|`, 50]] as const;
   const cur = keys.map(([k]) => { const a = attempts.get(k); return a && a.until > now ? a.count : 0; });
   if (keys.some(([, max], i) => cur[i] >= max))
     throw new HTTPException(429, { message: 'Zu viele Fehlversuche – bitte in ein paar Minuten erneut versuchen' });
   keys.forEach(([k], i) => attempts.set(k, { count: cur[i] + 1, until: now + WINDOW }));
   return () => {
     attempts.delete(keys[0][0]);
-    // je Konto nur den eigenen Versuch zurücknehmen: eine richtige Anmeldung setzt fremdes Raten nicht zurück
-    const a = attempts.get(keys[1][0]);
-    if (a && --a.count <= 0) attempts.delete(keys[1][0]);
+    // je Konto und je Adresse nur den eigenen Versuch zurücknehmen: eine richtige Anmeldung setzt fremdes Raten nicht zurück
+    for (const [k] of keys.slice(1)) {
+      const a = attempts.get(k);
+      if (a && --a.count <= 0) attempts.delete(k);
+    }
   };
 }
 

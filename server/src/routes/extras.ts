@@ -186,8 +186,6 @@ extraRoutes.post('/imports/jobs', async c => {
     applyFollows(u.id, b.follows, Number(r.lastInsertRowid));
     applyGoals(u.id, b.goals, Number(r.lastInsertRowid));
   }
-  const host = c.req.header('x-forwarded-host') ?? c.req.header('host');
-  if (host) seenUrl = `${c.req.header('x-forwarded-proto') ?? new URL(c.req.url).protocol.replace(':', '')}://${host}`;
   kickImports();
   return c.json({ id: Number(r.lastInsertRowid) });
 });
@@ -237,10 +235,10 @@ let lastJob = 0;
  * Passenger (Plesk) legt Apps ohne Anfragen nach ein paar Minuten schlafen – dann stünde der Import still,
  * bis jemand die Seite öffnet. Solange ein Import läuft, ruft sich der Server deshalb jede Minute selbst auf.
  */
-let seenUrl: string | null = null;
 let lastPing = 0;
 function keepAlive() {
-  const url = selfUrl() ?? seenUrl;
+  // nur die eingestellte bzw. vom Admin-Bereich gemerkte Adresse – nie eine aus der Anfrage (die kann jede*r fälschen)
+  const url = selfUrl();
   if (!url || Date.now() - lastPing < 60_000) return;
   lastPing = Date.now();
   fetch(`${url}/api/status`, { signal: AbortSignal.timeout(10_000) }).catch(() => {});

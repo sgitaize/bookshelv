@@ -140,6 +140,7 @@ cd dist && node server.js            # port 3000, data in dist/data
 | `BOOKSHELV_PUSHOVER_TOKEN` | – | Pushover app token, so admins get new reports through Pushover (can also be set under Admin) |
 | `BOOKSHELV_TELEGRAM_BOT_TOKEN` | – | Telegram bot token, so admins get new reports through Telegram (can also be set under Admin) |
 | `BOOKSHELV_NTFY_HOSTS` | any | Comma-separated ntfy servers admins may use for report notifications, e.g. `ntfy.sh` |
+| `BOOKSHELV_ALLOW_PRIVATE_HOSTS` | `0` | `1` lets the server contact instances and ntfy servers on private addresses (e.g. linking two instances in the same home network). Off by default so strangers cannot make the server probe your LAN |
 | `BOOKSHELV_ANDROID_CERTS` | release key | SHA-256 fingerprints (comma-separated) for `/.well-known/assetlinks.json`, so password managers share logins with the Android app. Add the Play App Signing key once the app is on Google Play |
 
 ### Backups

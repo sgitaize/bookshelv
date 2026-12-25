@@ -225,7 +225,7 @@ const undo = (c, job) => c('POST', `/imports/${job}/undo`);
   const parallel = await Promise.all(Array.from({ length: 40 }, () => x('POST', '/login', { username: 'ben', password: 'falsch' }, { 'x-forwarded-for': '198.51.100.7' }).then(r => r.status)));
   check('parallel attempts throttled', parallel.filter(s => s === 401).length === 5, tally(parallel));
   const spoofed = [];
-  for (let i = 0; i < 40; i++) spoofed.push((await x('POST', '/login', { username: 'eve', password: 'falsch' }, { 'x-forwarded-for': `198.51.100.${i}, 192.0.2.1` })).status);
+  for (let i = 0; i < 40; i++) spoofed.push((await x('POST', '/login', { username: 'eve', password: 'falsch' }, { 'x-forwarded-for': `198.51.100.${i}` })).status);
   check('changing addresses throttled per account', spoofed.filter(s => s === 401).length === 30, tally(spoofed));
   const good = [];
   for (let i = 0; i < 12; i++) good.push((await client()('POST', '/login', { username: 'mia', password: 'geheim1234' }, { 'x-forwarded-for': '198.51.100.200' })).status);

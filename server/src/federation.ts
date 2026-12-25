@@ -11,6 +11,7 @@ import { HTTPException } from 'hono/http-exception';
 import crypto from 'node:crypto';
 import { db } from './db.ts';
 import { config } from './config.ts';
+import { isPublicUrl } from './net.ts';
 
 // ---------- Einstellungen / eigene Identität ----------
 
@@ -98,14 +99,27 @@ export async function sendNow(url: string, path: string, payload: unknown): Prom
   }
 }
 
-/** Info-Dokument einer anderen Instanz abrufen */
-export async function fetchInfo(url: string): Promise<{ name: string; publicKey: string; url: string } | null> {
+/** Antwort höchstens so groß lesen – die Gegenstelle ist fremd */
+async function limitedJson(res: Response, max = 256 * 1024): Promise<unknown> {
+  if (Number(res.headers.get('content-length')) > max) throw new Error('zu groß');
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (res.body) for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    if ((size += chunk.length) > max) throw new Error('zu groß');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+/** Info-Dokument einer anderen Instanz abrufen; untrusted: die Adresse kommt von außen, nicht von einem Admin */
+export async function fetchInfo(url: string, untrusted = false): Promise<{ name: string; publicKey: string; url: string } | null> {
   try {
+    if (untrusted && !await isPublicUrl(url)) return null;
     const res = await fetch(`${url}/api/fed/info`, { signal: AbortSignal.timeout(10_000), redirect: 'error', headers: { 'user-agent': config.userAgent } });
     if (!res.ok) return null;
-    const j = await res.json() as { software?: string; name?: string; publicKey?: string; url?: string };
+    const j = await limitedJson(res) as { software?: string; name?: string; publicKey?: string; url?: string };
     if (j.software !== 'bookshelv' || typeof j.publicKey !== 'string') return null;
-    return { name: String(j.name ?? url), publicKey: j.publicKey, url: normalizeUrl(String(j.url ?? url)) ?? url };
+    return { name: String(j.name ?? url).slice(0, 80), publicKey: j.publicKey, url: normalizeUrl(String(j.url ?? url)) ?? url };
   } catch {
     return null;
   }
@@ -184,6 +198,7 @@ export function kickDelivery() {
 // ---------- Entfernte Personen ----------
 
 export function upsertActor(instanceId: number, a: { id: number; username: string; displayName: string }): number {
+  if (!Number.isInteger(a?.id) || typeof a.username !== 'string') throw new HTTPException(400, { message: 'Absender fehlt' });
   db.prepare(`
     INSERT INTO remote_actors (instance_id, remote_id, username, display_name) VALUES (?, ?, ?, ?)
     ON CONFLICT (instance_id, remote_id) DO UPDATE SET username = excluded.username, display_name = excluded.display_name, updated_at = datetime('now')

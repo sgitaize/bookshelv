@@ -487,7 +487,7 @@ function idList(v: unknown): number[] {
 bookRoutes.delete('/copies/:id', async c => {
   const u = requireUser(c);
   let b: Record<string, unknown> = {};
-  try { b = await c.req.json(); } catch { /* ohne Body = archivieren */ }
+  try { const j: unknown = await c.req.json(); if (j && typeof j === 'object') b = j as typeof b; } catch { /* ohne Body = archivieren */ }
   const mode = oneOf(b.mode, ['archive', 'purge'] as const, 'archive');
   const cp = ownCopy(u, idParam(c), mode === 'purge');
   if (db.prepare('SELECT 1 FROM loans WHERE copy_id = ? AND returned_at IS NULL').get(cp.id as number))

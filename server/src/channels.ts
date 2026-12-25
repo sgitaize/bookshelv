@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import { db } from './db.ts';
 import { config } from './config.ts';
+import { isPublicUrl } from './net.ts';
 import { setting, setSetting, selfUrl } from './federation.ts';
 
 export type ChannelKind = 'ntfy' | 'pushover' | 'telegram';
@@ -86,6 +87,7 @@ async function send(r: Row, text: string): Promise<boolean> {
   const link = selfUrl() ? `${selfUrl()}/notifications` : null;
   try {
     if (r.kind === 'ntfy') {
+      if (!await isPublicUrl(r.target)) return false;
       const res = await post(r.target, { body: text, headers: { Title: 'bookshelv', Tags: 'books', ...(link ? { Click: link } : {}) } });
       return res.ok;
     }
