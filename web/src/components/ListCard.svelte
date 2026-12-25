@@ -20,7 +20,7 @@
 </a>
 
 <style>
-  .lc { display: grid; gap: 0.25rem; padding: 0.7rem; color: var(--text); min-width: 0; }
+  .lc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; padding: 0.7rem; color: var(--text); min-width: 0; }
   .lc:hover { text-decoration: none; border-color: var(--surface-3); }
   /* bis zu drei Cover leicht versetzt übereinander, wie ein kleiner Stapel */
   .stackc { position: relative; height: 104px; margin-bottom: 0.3rem; }

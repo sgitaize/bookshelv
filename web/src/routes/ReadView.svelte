@@ -131,8 +131,7 @@
             <div class="card pbody">
               <div class="phead">
                 <Avatar name={p.user.displayName} url={p.user.avatarUrl} size={24} />
-                <strong class="small">{p.user.displayName}</strong>
-                <span class="muted small">{ago(p.createdAt)}</span>
+                <span class="pwho"><strong class="small">{p.user.displayName}</strong><span class="muted small">{ago(p.createdAt)}</span></span>
                 {#if !p.mine && !p.locked}<button class="icon ghost del" onclick={() => report({ type: 'post', id: p.id, userId: p.user.id, name: p.user.displayName })} aria-label={t('mod.reportPost')}><Icon name="flag" size={14} /></button>{/if}
                 {#if p.mine || data.mine}<button class="icon ghost del" onclick={() => delPost(p)} aria-label={t('common.delete')}><Icon name="trash" size={14} /></button>{/if}
               </div>
@@ -184,23 +183,32 @@
   h1 a { color: var(--text); }
   .inv { margin: 0; }
   .note { margin: 0.4rem 0 0; }
-  .members { display: grid; gap: 0.55rem; padding: 0.9rem; }
-  .member { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(60px, 35%) auto; gap: 0.6rem; align-items: center; }
-  .nm { overflow-wrap: anywhere; hyphens: auto; min-width: 0; }
+  .members { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; padding: 0.9rem; }
+  .member { display: grid; grid-template-columns: auto minmax(0, 1fr) 35% 5.5rem; gap: 0.6rem; align-items: center; }
+  /* schmal: Balken unter den Namen, sonst wird der zerhackt */
+  @media (max-width: 560px) {
+    .member { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.6rem; }
+    .member .bar { grid-column: 2 / -1; order: 1; }
+  }
+  .nm { overflow-wrap: anywhere; min-width: 0; }
   .bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
   .pct { text-align: right; color: var(--muted); }
-  .compose { display: grid; gap: 0.5rem; padding: 0.9rem; }
+  .compose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.9rem; }
   .compose .row { justify-content: space-between; align-items: end; gap: 0.6rem; flex-wrap: wrap; }
-  .pos { display: grid; gap: 0.2rem; }
+  .pos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .pos input { width: 7rem; }
   .compose p { margin: 0; }
-  .posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+  .posts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
   .post { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 0.6rem; align-items: start; }
+  @media (max-width: 400px) { .post { grid-template-columns: 2.9rem minmax(0, 1fr); } }
+  @media (max-width: 360px) { .phead > :global(:first-child) { display: none; } .phead .del { min-width: 36px; padding: 0; } }
+  .pwho strong { hyphens: manual; }
   .pmark { font-size: 0.78rem; color: var(--accent); font-weight: 600; padding-top: 0.75rem; text-align: right; overflow-wrap: anywhere; hyphens: auto; }
-  .pbody { padding: 0.7rem 0.8rem; display: grid; gap: 0.35rem; }
-  .phead { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
-  .del { margin-left: auto; }
+  .pbody { padding: 0.7rem 0.8rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
+  .phead { display: flex; align-items: center; gap: 0.45rem; }
+  .pwho { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+  .del { flex: none; border: none; }
   .txt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; hyphens: auto; }
   .lock { margin: 0; display: flex; gap: 0.35rem; align-items: center; font-style: italic; }
   .locked .pbody { border-style: dashed; }

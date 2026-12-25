@@ -36,9 +36,10 @@
   @media (max-width: 400px) { .feed { grid-template-columns: 1fr; } }
   .item { display: flex; gap: 0.9rem; padding: 0.8rem; color: var(--text); align-items: flex-start; }
   .item:hover { text-decoration: none; border-color: var(--surface-3); }
-  .body { min-width: 0; display: grid; gap: 0.2rem; }
+  .body { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .body p { margin: 0; }
-  .line { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+  .line :global(> :first-child) { display: inline-grid; vertical-align: middle; }
+  .line strong { hyphens: manual; }
   .title { font-weight: 600; }
   .rate { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
   .snippet { font-size: 0.88rem; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

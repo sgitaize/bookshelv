@@ -132,7 +132,7 @@
 <style>
   .check { display: inline-flex; gap: 0.5em; align-items: center; cursor: pointer; font-size: 0.92rem; }
   .form { gap: 0.9rem; }
-  .group { display: grid; gap: 0.35rem; justify-items: start; }
+  .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; justify-items: start; }
   .group.wide { justify-items: stretch; }
   .add { flex-wrap: nowrap; }
   .add input { flex: 1; }

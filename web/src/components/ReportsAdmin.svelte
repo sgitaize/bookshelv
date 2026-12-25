@@ -59,7 +59,7 @@
 <style>
   h2 { margin: 0; }
   .check { font-weight: 500; cursor: pointer; }
-  .rep { display: grid; gap: 0.35rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+  .rep { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
   .rep.done { opacity: 0.65; }
   blockquote { margin: 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; hyphens: auto; font-size: 0.9rem; max-height: 9rem; overflow: auto; }
   .acts { flex-wrap: wrap; gap: 0.4rem; }

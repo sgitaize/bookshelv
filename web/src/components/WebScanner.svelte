@@ -153,18 +153,18 @@
 <div class="scanner" class:flash>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video bind:this={video} playsinline muted></video>
-  <div class="frame"><span class="laser"></span></div>
+  {#if !error}<div class="frame"><span class="laser"></span></div>{/if}
   {#if off}
     <button class="overlay resume" onclick={toggleCamera}><Icon name="camera" size={32} /><span>{t('scan.cameraOff')}</span></button>
   {:else if starting}
     <div class="overlay"><div class="spinner"></div><span>{t('scan.starting')}</span></div>
   {:else if error}
-    <div class="overlay"><Icon name="camera" size={32} /><span>{error}</span></div>
+    <div class="overlay"><Icon name="camera" size={32} /><span>{error}</span><button class="again" onclick={start}>{t('common.retry')}</button></div>
   {/if}
   {#if done}
     <div class="done" aria-live="polite"><span><Icon name="check" size={64} /></span></div>
   {/if}
-  {#if !off}
+  {#if !off && !error}
     <button class="camoff" onclick={toggleCamera}><Icon name="camera" size={16} /> {t('scan.cameraPause')}</button>
   {/if}
   {#if torchAvailable && !off}
@@ -223,5 +223,6 @@
   .done span { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: var(--ok); color: #fff; box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 35%, transparent); animation: pop 0.35s cubic-bezier(.2, 1.6, .4, 1); }
   @keyframes pop { from { transform: scale(0.4); } }
   @keyframes fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  .again { background: rgb(255 255 255 / 0.15); color: #fff; border-color: transparent; }
   .torch.on { background: var(--accent); color: var(--accent-ink); }
 </style>

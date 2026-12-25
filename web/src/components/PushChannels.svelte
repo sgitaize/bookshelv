@@ -104,7 +104,7 @@
 <style>
   h4 { margin: 0.4rem 0 0; font-size: 0.95rem; }
   .chans { border-top: 1px solid var(--line); padding-top: 0.8rem; }
-  .chan { display: grid; gap: 0.35rem; }
+  .chan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
   .chan p { margin: 0; }
   .row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
   .grow { flex: 1 1 12rem; min-width: 0; }

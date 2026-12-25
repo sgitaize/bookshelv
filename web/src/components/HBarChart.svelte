@@ -26,7 +26,7 @@
 
 <style>
   .chart { margin: 0; }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
   .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.15rem 0.6rem; width: 100%; padding: 0; border: none; background: none; border-radius: 0; text-align: left; font: inherit; color: inherit; }
   button.row { cursor: pointer; }
   button.row:hover, button.row:active { background: none; transform: none; }

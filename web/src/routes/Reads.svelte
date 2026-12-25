@@ -43,7 +43,7 @@
   @media (max-width: 400px) { .list { grid-template-columns: 1fr; } }
   .item { display: flex; gap: 0.8rem; padding: 0.8rem; color: var(--text); align-items: center; }
   .item:hover { text-decoration: none; }
-  .body { display: grid; gap: 0.3rem; min-width: 0; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; min-width: 0; }
   .ttl { overflow-wrap: anywhere; hyphens: auto; }
   .faces { display: flex; align-items: center; gap: 0.15rem; flex-wrap: wrap; }
   .faces span { margin-left: 0.35rem; }

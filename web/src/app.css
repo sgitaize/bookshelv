@@ -191,6 +191,7 @@ html.native img { -webkit-user-drag: none; }
 
 /* lange Wörter an Silben trennen statt irgendwo */
 h1, h2, h3, strong, .title { hyphens: auto; }
+body { overflow-wrap: break-word; }
 
 h1, h2, h3 {
   font-family: var(--font-head);
@@ -268,7 +269,7 @@ input:focus, textarea:focus, select:focus {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 textarea { resize: vertical; min-height: 5em; }
-input[type='checkbox'] { width: auto; accent-color: var(--accent); }
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--accent); }
 
 label.field { display: grid; gap: 0.35em; font-size: 0.88rem; color: var(--muted); }
 label.field > span { font-weight: 500; }
@@ -282,6 +283,9 @@ label.field > span { font-weight: 500; }
 
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+/* Kästchen bleibt neben seinem Text, auch wenn der umbricht */
+.row.check { flex-wrap: nowrap; }
+.row.check > input { flex: none; }
 .spread { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
 /* Umschalter mit Pillen (Format, Bindung, Lesestatus) */
@@ -300,6 +304,13 @@ label.field > span { font-weight: 500; }
 .segmented button { border: none; background: transparent; padding: 0.45em 0.95em; font-size: 0.9rem; }
 .segmented button.active { background: var(--accent); color: var(--accent-ink); }
 .segmented button { border-radius: 11px; flex: 1 0 auto; }
+/* vier Möglichkeiten: schmal 2×2, sonst nebeneinander – nie 3+1 */
+.segmented.four { display: grid; grid-template-columns: repeat(4, auto); }
+@media (max-width: 560px) { .segmented.four { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .segmented.four button { padding-inline: 0.3em; } }
+@media (max-width: 360px) { .segmented.four button { font-size: 0.8rem; padding-inline: 0; } }
+/* gleich breite Spalten, Symbol über der Beschriftung */
+.segmented.tall { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 32rem; }
+.segmented.tall button { flex-direction: column; gap: 0.25rem; padding: 0.5rem 0.3rem; white-space: normal; font-size: 0.82rem; line-height: 1.25; }
 
 .chip {
   display: inline-flex;

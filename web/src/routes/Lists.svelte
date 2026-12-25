@@ -79,9 +79,9 @@
 <style>
   .lrow { min-width: 0; padding-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
   .lrow:last-child { border-bottom: none; }
-  .lname { display: grid; flex: 1; gap: 0.1rem; min-width: 0; color: inherit; }
+  .lname { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; flex: 1; gap: 0.1rem; min-width: 0; color: inherit; }
   .lname:hover { text-decoration: none; }
-  .lname h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
+  .lname h2 { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
   .more { display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 6px; background: var(--surface-2); color: var(--muted); font-weight: 600; }
   .more:hover { text-decoration: none; color: var(--text); }
   .segmented { justify-self: start; }

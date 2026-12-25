@@ -238,9 +238,9 @@
     <button class="ghost small" onclick={() => (picked = allPicked ? new Set() : new Set(shown.map(it => it.book.id)))}>
       {allPicked ? t('bulk.none') : t('bulk.all')}
     </button>
-    <span class="count">{t('bulk.count', { n: picked.size })}</span>
+    <span class="count" aria-label={t('bulk.count', { n: picked.size })}>{picked.size}</span>
     <button class="small" disabled={!picked.size || bulkBusy} onclick={bulkRead}><Icon name="check" size={16} /> {t('read.read')}</button>
-    <button class="small" disabled={!picked.size || bulkBusy} onclick={() => (moreOpen = true)} aria-label={t('bulk.more')}>…</button>
+    <button class="small" disabled={!picked.size || bulkBusy} onclick={() => (moreOpen = true)} aria-label={t('bulk.more')}><Icon name="edit" size={16} /></button>
     <button class="small danger" disabled={!picked.size || bulkBusy} onclick={() => (removing = pickedCopies)} aria-label={t('rm.title')}><Icon name="trash" size={16} /></button>
   </div>
 {/if}
@@ -305,7 +305,7 @@
   .item:hover .cv { transform: translateY(-4px); }
   .gone :global(img) { filter: grayscale(0.85); opacity: 0.7; }
   .badges { position: absolute; left: 8px; right: 6px; bottom: 6px; display: flex; flex-wrap: wrap; gap: 3px; z-index: 1; }
-  .badges .chip { box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+  .badges .chip { white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
   .badges .chip:not(.edge):not(.accent) { background: rgb(20 15 10 / 0.8); color: #eee; }
   .badges .chip.accent { background: var(--accent); color: var(--accent-ink); }
   .badges .chip.unsure { background: #c98a1b; color: #1a1205; font-weight: 700; }

@@ -73,8 +73,8 @@
             <a href="/book/{r.book.id}"><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} /></a>
             <div class="prog">
               <button class="bar" onclick={() => (editing = r)} aria-label={t('progress.enter')}>
-                <span class="fill" style="width: {Math.max(pct, 4)}%"></span>
                 <span class="pct">{t('pct', { n: pct })}</span>
+                <span class="track"><span class="fill" style="width: {pct}%"></span></span>
               </button>
               <button class="icon ghost pen" onclick={() => (editing = r)} aria-label={t('progress.edit')}><Icon name="edit" size={16} /></button>
             </div>
@@ -182,17 +182,17 @@
   .reading { display: grid; gap: 0.5rem; flex-basis: 104px !important; }
   .prog { display: flex; align-items: center; gap: 0.2rem; }
   .bar {
-    position: relative; flex: 1; height: 22px; padding: 0; border: none; border-radius: 6px;
-    background: var(--surface-3); overflow: hidden; display: block;
+    flex: 1; min-width: 0; padding: 0; border: none; background: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; align-content: center; justify-content: stretch;
   }
-  .fill { position: absolute; inset: 0 auto 0 0; background: var(--progress); border-radius: 6px; }
-  .pct { position: relative; font-size: 0.72rem; font-weight: 600; color: var(--text); padding-left: 6px; line-height: 22px; display: block; text-align: left; }
-  .pen { padding: 0.25rem; color: var(--muted); }
+  .track { display: block; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+  .fill { display: block; height: 100%; background: var(--progress); border-radius: 3px; }
+  .pct { font-size: 0.75rem; font-weight: 600; color: var(--text); line-height: 1.2; text-align: left; }
+  .pen { padding: 0.25rem; border: none; margin-right: -0.5rem; color: var(--muted); }
   section { margin-bottom: 1.6rem; }
   .nextbtn { margin-top: 0.5rem; }
   .overdue { display: block; margin-bottom: 1.4rem; color: var(--danger); font-weight: 600; border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
   .overdue:hover { text-decoration: none; }
-  .borrowed { display: grid; gap: 0.35rem; color: var(--text); }
+  .borrowed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; color: var(--text); }
   .borrowed:hover { text-decoration: none; }
   .from { font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .from.late { color: var(--danger); font-weight: 600; }

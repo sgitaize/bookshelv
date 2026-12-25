@@ -79,11 +79,11 @@
   .grow { flex: 1; min-width: 0; }
   .sugg { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
   .sugg .chip { display: inline-flex; align-items: center; gap: 0.25rem; cursor: pointer; }
-  .author { padding: 0.9rem; display: grid; gap: 0.6rem; }
+  .author { padding: 0.9rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
   .ahead { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
   .ahead h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; hyphens: auto; min-width: 0; }
   .rels { display: grid; grid-auto-flow: column; grid-auto-columns: 100px; gap: 0.7rem; overflow-x: auto; padding-bottom: 0.3rem; scrollbar-width: thin; }
-  .rel { display: grid; gap: 0.25rem; color: var(--text); align-content: start; }
+  .rel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; color: var(--text); align-content: start; }
   .rel:hover { text-decoration: none; }
   .rt { font-size: 0.82rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
 </style>

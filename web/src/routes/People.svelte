@@ -112,5 +112,5 @@
   .who:hover { text-decoration: none; }
   .person.locked { opacity: 0.75; }
   .grow { flex: 1; display: grid; min-width: 0; }
-  .grow strong, .grow span { overflow-wrap: anywhere; hyphens: auto; }
+  .grow strong, .grow span { overflow-wrap: anywhere; hyphens: manual; }
 </style>

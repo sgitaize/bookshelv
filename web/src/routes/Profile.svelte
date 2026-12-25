@@ -175,10 +175,10 @@
     display: flex; align-items: center; width: 100%; margin: 1.3rem 0 2rem;
     border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 0.5rem;
   }
-  .stats > a, .stats > div { display: grid; justify-items: center; flex: 1; color: var(--text); }
+  .stats > a, .stats > div { display: grid; justify-items: center; align-content: start; align-self: stretch; flex: 1 1 0; min-width: 0; padding: 0 0.25rem; color: var(--text); }
   .stats > a:hover { text-decoration: none; }
   .stats b { font-size: 1.3rem; font-weight: 600; color: var(--accent); }
-  .stats span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .stats span { font-size: 0.68rem; text-transform: uppercase; color: var(--muted); }
   .stats .div { width: 1px; align-self: stretch; background: var(--line); flex: none; }
   .favs { width: 100%; min-width: 0; max-width: 100%; margin-bottom: 1.8rem; }
   .favs h2 { color: #a0703a; }
@@ -196,7 +196,7 @@
     background: linear-gradient(#5b4030, #3d2a1f);
     box-shadow: 0 4px 8px rgb(0 0 0 / 0.25);
   }
-  .section-head { width: 100%; }
+  .section-head { width: 100%; margin-top: 0.6rem; }
   .book-row { width: 100%; }
   .actions { justify-content: center; margin-top: 1rem; }
   .nav { list-style: none; margin: 1rem 0 0; padding: 0.3rem 0; width: 100%; min-width: 0; overflow: hidden; text-align: left; }

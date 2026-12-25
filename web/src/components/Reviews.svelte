@@ -70,9 +70,9 @@
           <Avatar name={r.user.displayName} size={36} />
           <div class="who">
             <strong>{r.user.displayName}</strong>
+            {#if r.rating}<span class="rating"><Stars value={r.rating} size={15} /> {fmtRating(r.rating)}</span>{/if}
             <span class="muted small">{r.user.handle} · {ago(r.updatedAt)}{#if r.user.instance}{' '}· {t('review.remoteFrom', { instance: r.user.instance })}{/if}</span>
           </div>
-          {#if r.rating}<span class="rating"><Stars value={r.rating} size={15} /> {fmtRating(r.rating)}</span>{/if}
         </header>
         {#if r.text}
           {#if r.spoiler && !revealed.has(r.id)}
@@ -93,9 +93,9 @@
       <a class="av" href={r.mine ? '/me' : `/people/${r.user.id}`}><Avatar name={r.user.displayName} url={r.user.avatarUrl} size={36} /></a>
       <div class="who">
         <a href={r.mine ? '/me' : `/people/${r.user.id}`}><strong>{r.mine ? t('review.you') : r.user.displayName}</strong></a>
+        {#if r.rating}<span class="rating"><Stars value={r.rating} size={15} /> {fmtRating(r.rating)}</span>{/if}
         <span class="muted small">{ago(r.updatedAt)}{#if r.visibility === 'private'}{' '}· {t('review.onlyYou')}{/if}</span>
       </div>
-      {#if r.rating}<span class="rating"><Stars value={r.rating} size={15} /> {fmtRating(r.rating)}</span>{/if}
       {#if r.mine}<button class="icon ghost" onclick={() => (askReview = true)} aria-label={t('review.edit')}><Icon name="edit" size={16} /></button>{/if}
       {#if !r.mine && !isLocal()}<button class="icon ghost flag" onclick={() => report({ type: 'review', id: r.id, userId: r.user.id, name: r.user.displayName })} aria-label={t('mod.reportReview')}><Icon name="flag" size={15} /></button>{/if}
     </header>
@@ -111,7 +111,7 @@
     {/if}
     {#if !isLocal()}<footer>
       <button class="ghost small" onclick={() => (openComments = toggle(openComments, r.id))}>
-        💬 {r.comments.length ? tn('n.comments', r.comments.length) : t('comment.add')}
+        <Icon name="message" size={15} /> {r.comments.length ? tn('n.comments', r.comments.length) : t('comment.add')}
       </button>
     </footer>{/if}
     {#if openComments.has(r.id)}
@@ -143,19 +143,19 @@
   .avg { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
   .cta { display: flex; align-items: center; gap: 0.8rem; width: 100%; justify-content: flex-start; font-weight: 400; white-space: normal; text-align: left; }
   .cta strong { color: var(--accent); }
-  .review { display: grid; gap: 0.6rem; padding: 1rem; }
-  header { display: flex; align-items: center; gap: 0.5rem 0.7rem; flex-wrap: wrap; }
+  .review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; padding: 1rem; }
+  header { display: flex; align-items: flex-start; gap: 0.5rem 0.7rem; }
   .av { display: inline-flex; }
   .flag { color: var(--muted); padding: 0.3rem; }
   .cuser { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .who { display: grid; flex: 1 1 8rem; min-width: 0; line-height: 1.3; }
+  .who { display: grid; gap: 0.1rem; flex: 1; min-width: 0; line-height: 1.3; }
   .who a { color: var(--text); }
   .rating { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; font-size: 0.9rem; }
   .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; hyphens: auto; }
   .spoiler { justify-content: flex-start; background: var(--surface-2); font-weight: 500; }
   footer { display: flex; }
   footer .small { padding: 0.3em 0.5em; font-size: 0.85rem; color: var(--muted); }
-  .comments { display: grid; gap: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.7rem; }
+  .comments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.7rem; }
   .comment { position: relative; padding-right: 1.6rem; }
   .comment p { margin: 0.1rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; hyphens: auto; }
   .cacts { position: absolute; right: 0; top: -0.2rem; display: flex; }

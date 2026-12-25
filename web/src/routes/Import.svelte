@@ -347,8 +347,8 @@
   .hist { justify-self: start; }
   .pick { justify-self: start; cursor: pointer; }
   details p { margin: 0.4rem 0; }
-  .facts { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.15rem; }
-  .opt { display: grid; gap: 0.35rem; justify-items: start; }
+  .facts { margin: 0; padding-left: 1.2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+  .opt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; justify-items: start; }
   .lbl { font-size: 0.85rem; color: var(--muted); }
   .check { font-weight: 500; cursor: pointer; }
   .segmented { align-self: start; max-width: 100%; }
@@ -357,7 +357,7 @@
   .map select { width: 100%; }
   .bar { height: 10px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--progress); transition: width 0.3s; }
-  .conflicts { display: grid; gap: 0.7rem; }
+  .conflicts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
   .cf { border-top: 1px solid var(--line); padding-top: 0.6rem; }
   .cft { margin: 0 0 0.35rem; overflow-wrap: anywhere; hyphens: auto; }
   .choices { display: grid; gap: 0.35rem; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }

@@ -277,7 +277,7 @@
   {#if tab === 'scan'}
     <div class="target">
       <span class="muted small">{t('scan.target')}</span>
-      <div class="segmented">
+      <div class="segmented tall">
         <button class:active={target === 'shelf'} onclick={() => (target = 'shelf')}><Icon name="library" size={16} /> {t('scan.toShelf')}</button>
         <button class:active={target === 'mass'} onclick={() => (target = 'mass')}><Icon name="shelf" size={16} /> {t('scan.mass')}</button>
         <button class:active={target === 'wishlist'} onclick={() => (target = 'wishlist')}><Icon name="bookmark" size={16} /> {t('scan.toWishlist')}</button>
@@ -415,7 +415,7 @@
 
 <style>
   .tabs { align-self: start; }
-  .target { display: grid; gap: 0.3rem; justify-items: start; max-width: 100%; }
+  .target { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; justify-items: start; max-width: 100%; }
   .target .segmented { flex-wrap: wrap; max-width: 100%; }
   .massinfo { margin: 0.2rem 0 0; }
   .massopts { flex-wrap: wrap; }
@@ -437,12 +437,12 @@
   .searchbox input { padding-left: 2.5rem; font-size: 1.05rem; }
   .searchbox .spinner { position: absolute; right: 0.9rem; }
   .owners { color: var(--accent); display: inline-flex; gap: 0.3rem; align-items: center; }
-  .hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+  .hits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
   .hit {
     width: 100%; display: flex; align-items: center; gap: 0.9rem; text-align: left;
     padding: 0.6rem; border-radius: 12px; background: var(--surface); white-space: normal; font-weight: 400;
   }
-  .info { display: grid; gap: 0.1rem; flex: 1; min-width: 0; }
+  .info { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; flex: 1; min-width: 0; }
   .sub { color: var(--muted); font-size: 0.88rem; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
   .picked { display: grid; grid-template-columns: 96px 1fr; gap: 1rem; margin-bottom: 1.2rem; align-items: start; }

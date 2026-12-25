@@ -161,7 +161,7 @@
 </section>
 
 <style>
-  .legal { max-width: 760px; margin: 0 auto; padding: 1rem 0 3rem; display: grid; gap: 0.9rem; }
+  .legal { max-width: 760px; margin: 0 auto; padding: 1rem 0 3rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
   .legal h1 { font-size: 1.4rem; margin: 0.2rem 0; }
   .legal .card { padding: 1rem 1.2rem; scroll-margin-top: 5rem; }
   .legal h2 { font-size: 1.15rem; margin: 0 0 0.4rem; }

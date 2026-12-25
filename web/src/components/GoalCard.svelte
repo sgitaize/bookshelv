@@ -41,12 +41,14 @@
   <button class="card goal" class:compact onclick={edit} aria-label={t('goal.edit')}>
     <span class="head"><b>{t('goal.title', { y: year })}</b><Icon name="edit" size={14} /></span>
     {#if goal.books}
-      <span class="line"><span>{t('goal.booksOf', { n: nf(goal.done.books), of: nf(goal.books) })}</span><small>{pace(goal.done.books, goal.expected?.books, goal.books)}</small></span>
+      <span class="line">{t('goal.booksOf', { n: nf(goal.done.books), of: nf(goal.books) })}</span>
       <span class="bar"><span class="fill" style="width: {pct(goal.done.books, goal.books)}%"></span></span>
+      {@const pb = pace(goal.done.books, goal.expected?.books, goal.books)}{#if pb}<small>{pb}</small>{/if}
     {/if}
     {#if goal.pages}
-      <span class="line"><span>{t('goal.pagesOf', { n: nf(goal.done.pages), of: nf(goal.pages) })}</span><small>{pace(goal.done.pages, goal.expected?.pages, goal.pages)}</small></span>
+      <span class="line">{t('goal.pagesOf', { n: nf(goal.done.pages), of: nf(goal.pages) })}</span>
       <span class="bar"><span class="fill" style="width: {pct(goal.done.pages, goal.pages)}%"></span></span>
+      {@const pp = pace(goal.done.pages, goal.expected?.pages, goal.pages)}{#if pp}<small>{pp}</small>{/if}
     {/if}
   </button>
 {:else}
@@ -67,12 +69,12 @@
 </Sheet>
 
 <style>
-  .goal { display: grid; gap: 0.35rem; width: 100%; max-width: 460px; margin: 0.8rem auto 0; padding: 0.8rem 1rem; text-align: left; color: var(--text); font: inherit; white-space: normal; }
+  .goal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; width: 100%; max-width: 460px; margin: 0.8rem auto 0; padding: 0.8rem 1rem; text-align: left; color: var(--text); font: inherit; white-space: normal; }
   .goal.compact { margin: 0; max-width: none; }
   .head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
   .head b { color: var(--text); font-weight: 600; }
-  .line { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.88rem; flex-wrap: wrap; }
-  .line small { color: var(--muted); }
+  .line { font-size: 0.88rem; margin-top: 0.25rem; }
+  small { color: var(--muted); }
   .bar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; display: block; }
   .fill { display: block; height: 100%; background: var(--progress); border-radius: 4px; }
   .setgoal { margin: 0.6rem auto 0; color: var(--muted); }

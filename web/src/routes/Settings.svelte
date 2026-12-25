@@ -421,7 +421,7 @@
   .notechips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   .notechips button { font-size: 0.8rem; padding: 0.3em 0.75em; border-radius: 999px; white-space: normal; }
   .notechips button.active { background: var(--danger); color: #fff; border-color: var(--danger); }
-  .wrap { max-width: 1000px; margin: 0 auto; display: grid; gap: 1.5rem; }
+  .wrap { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .menu, .content { min-width: 0; align-content: start; }
   .list { list-style: none; margin: 0; padding: 0.3rem 0; min-width: 0; overflow: hidden; }
   .list li + li { border-top: 1px solid var(--line); }
@@ -451,18 +451,18 @@
   }
   .check { font-weight: 500; cursor: pointer; }
   .grow { flex: 1; min-width: 0; }
-  .invites { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+  .invites { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   .invites li { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
   .invites .grow { display: grid; }
   .danger-text { color: var(--danger); cursor: pointer; font-weight: 550; }
   .del { margin-top: 0.8rem; }
   .segmented { align-self: start; justify-self: start; }
   .avrow { gap: 1rem; }
-  .handle { display: grid; gap: 0.3rem; }
+  .handle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   .handle code { font-size: 0.95rem; background: var(--surface-2); padding: 0.4rem 0.6rem; border-radius: 8px; justify-self: start; user-select: all; overflow-wrap: anywhere; hyphens: auto; }
   label.btn { cursor: pointer; }
   label.btn.disabled { opacity: 0.5; pointer-events: none; }
-  .btns { display: grid; gap: 0.5rem; justify-items: start; }
+  .btns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; justify-items: start; }
   .btns .btn, .btns button { max-width: 100%; white-space: normal; text-align: left; }
   .themes { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .theme { display: grid; grid-template-columns: 1fr; justify-content: stretch; gap: 0.35rem; justify-items: stretch; padding: 0.45rem; border-radius: 12px; font-size: 0.85rem; white-space: normal; }

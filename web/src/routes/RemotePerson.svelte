@@ -70,7 +70,7 @@
   .head p { margin: 0; overflow-wrap: anywhere; hyphens: auto; }
   .center { text-align: center; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(110px, 30%), 1fr)); gap: 1rem 0.7rem; }
-  .item { display: grid; gap: 0.25rem; align-content: start; color: var(--text); min-width: 0; }
+  .item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-content: start; color: var(--text); min-width: 0; }
   .item:hover { text-decoration: none; }
   .title { font-size: 0.85rem; font-weight: 500; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>

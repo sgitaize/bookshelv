@@ -238,7 +238,7 @@
       <dl>
         {#if b.publisher}<dt>{t('book.publisher')}</dt><dd>{b.publisher}</dd>{/if}
         {#if b.year}<dt>{t('book.year')}</dt><dd>{b.year}</dd>{/if}
-        {#if b.pages}<dt>{t('book.pages')}</dt><dd>{b.pages}</dd>{/if}
+        {#if b.pages}<dt>{t('book.pages')}</dt><dd>{b.pages.toLocaleString(i18n.locale)}</dd>{/if}
         {#if b.isbn13}<dt>ISBN</dt><dd>{b.isbn13}</dd>{/if}
         <dt>{t('lang.title')}</dt>
         <dd><button class="link" onclick={() => (langEdit = !langEdit)}>{langName(data.language.mine ?? data.language.auto)} <Icon name="edit" size={13} /></button></dd>
@@ -247,15 +247,15 @@
       {#if subjects.length}
         <div class="row subjects">{#each subjects as s}<span class="chip">{s}</span>{/each}</div>
       {/if}
-      <div class="row bookacts">
+      <div class="bookacts">
         {#if !mine.length || data.wishlisted}
-          <button class="small" class:on={data.wishlisted} onclick={toggleWish}><Icon name="bookmark" size={16} /> {data.wishlisted ? t('wish.on') : t('wish.add')}</button>
+          <button class:on={data.wishlisted} onclick={toggleWish} aria-pressed={!!data.wishlisted} title={data.wishlisted ? t('wish.on') : t('wish.add')}><Icon name={data.wishlisted ? 'check' : 'bookmark'} size={18} /> {t('act.wish')}</button>
         {/if}
-        <button class="small" onclick={() => (listOpen = true)}><Icon name="list" size={16} /> {t('list.addTo')}</button>
+        <button onclick={() => (listOpen = true)} title={t('list.addTo')}><Icon name="list" size={18} /> {t('act.list')}</button>
         {#if data.canEdit || (!b.coverUrl && mine.length)}
-          <label class="btn small ghost"><Icon name="image" size={16} /> {t('cover.upload')}<input type="file" accept="image/*" onchange={pickCover} hidden /></label>
+          <label class="btn" title={t('cover.upload')}><Icon name="image" size={18} /> {t('act.cover')}<input type="file" accept="image/*" onchange={pickCover} hidden /></label>
         {/if}
-        {#if data.canEdit}<button class="ghost small" onclick={openBookEdit}><Icon name="edit" size={16} /> {t('book.edit')}</button>{/if}
+        {#if data.canEdit}<button onclick={openBookEdit} title={t('book.edit')}><Icon name="edit" size={18} /> {t('act.edit')}</button>{/if}
       </div>
     </div>
   </article>
@@ -263,7 +263,7 @@
   {@const r = data.reading}
   <section class="card reading">
     <div class="spread">
-      <div class="segmented">
+      <div class="segmented four">
         {#each ['unread', 'reading', 'read', 'dnf'] as const as st}
           <button class:active={r.status === st} onclick={() => setReading({ status: st as ReadStatus })}>{labels.read[st]}</button>
         {/each}
@@ -275,9 +275,9 @@
     </div>
     {#if now}
       {@const pct = percent(now.progress, b.pages)}
-      <button class="bar" onclick={() => (progressOpen = true)}>
-        <span class="fill" style="width: {Math.max(pct, 3)}%"></span>
-        <span class="pct">{t('pct', { n: pct })}{#if now.progress && b.pages}{' '}· {t('book.pageOf', { p: now.progress, n: b.pages })}{/if} – {t('book.tapUpdate')}</span>
+      <button class="bar" onclick={() => (progressOpen = true)} title={t('book.tapUpdate')}>
+        <span class="pct"><span>{t('pct', { n: pct })}{#if now.progress && b.pages}{' '}· {t('book.pageOf', { p: now.progress, n: b.pages })}{/if}</span><Icon name="edit" size={14} /></span>
+        <span class="track"><span class="fill" style="width: {pct}%"></span></span>
       </button>
     {/if}
     {#if r.status !== 'unread'}
@@ -325,7 +325,7 @@
           {#if c.notes}<p class="muted small note">{c.notes}</p>{/if}
           {#if c.loan}
             <p class="loaninfo small">
-              <Icon name="users" size={14} /> {t('loan.lentTo', { name: c.loan.borrowerName ?? '–' })} · {t('loan.since', { d: fmtDate(c.loan.lentAt) })}{#if c.loan.dueAt}{' '}· {t('loan.dueOn', { d: fmtDate(c.loan.dueAt) })}{/if}
+              <Icon name="users" size={14} /> <span>{t('loan.lentTo', { name: c.loan.borrowerName ?? '–' })} · {t('loan.since', { d: fmtDate(c.loan.lentAt) })}{#if c.loan.dueAt}{' '}· {t('loan.dueOn', { d: fmtDate(c.loan.dueAt) })}{/if}</span>
             </p>
             <div class="row loanacts">
               <button class="small primary" onclick={() => gotBack(c.loan!.id!)}><Icon name="check" size={14} /> {t('loan.back')}</button>
@@ -472,10 +472,12 @@
 </Sheet>
 
 <style>
-  button.link { background: none; border: none; padding: 0; height: auto; color: inherit; font: inherit; display: inline-flex; gap: 0.3em; align-items: center; cursor: pointer; }
+  button.link { background: none; border: none; padding: 0; height: auto; color: inherit; font: inherit; display: inline-flex; gap: 0.3em; align-items: center; cursor: pointer; position: relative; min-height: 0; }
+  button.link::after { content: ''; position: absolute; inset: -11px -8px; }
   .chip.unsure { background: #c98a1b; color: #1a1205; }
   .back { margin: -0.6rem 0 0.4rem -0.8rem; border: none; background: none; color: var(--muted); padding: 0.4em 0.6em; }
-  .detail { display: grid; gap: 1.6rem; justify-items: center; text-align: center; margin-bottom: 2rem; }
+  .meta { width: 100%; min-width: 0; }
+  .detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.6rem; justify-items: center; text-align: center; margin-bottom: 2rem; }
   .cover-wrap { position: relative; max-width: 100%; }
   .glow {
     position: absolute; inset: 10% -20%;
@@ -483,16 +485,17 @@
     filter: blur(50px) saturate(1.4); opacity: 0.3; z-index: -1;
   }
   .subjects { gap: 0.3rem; margin-bottom: 0.8rem; justify-content: inherit; }
-  .reading { display: grid; gap: 0.8rem; margin-bottom: 2rem; }
+  .reading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; margin-bottom: 2rem; }
   .fav { color: var(--muted); }
   .fav.on { color: #e0475b; }
   .fav.on :global(path) { fill: currentColor; }
   .bar {
-    position: relative; height: 30px; padding: 0; border: none; border-radius: 8px;
-    background: var(--surface-3); overflow: hidden; display: block; width: 100%;
+    padding: 0.3rem 0; border: none; background: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; width: 100%; white-space: normal;
   }
-  .fill { position: absolute; inset: 0 auto 0 0; background: var(--progress); }
-  .pct { position: relative; font-size: 0.8rem; font-weight: 500; padding-left: 10px; line-height: 30px; display: block; text-align: left; }
+  .track { display: block; height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+  .fill { display: block; height: 100%; background: var(--progress); border-radius: 4px; }
+  .pct { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; font-size: 0.88rem; font-weight: 500; text-align: left; }
+  .pct :global(svg) { color: var(--muted); flex: none; }
   .again { margin: 0; justify-self: start; color: var(--muted); padding: 0.3rem 0.5rem; }
   .dates { margin: 0; justify-self: start; justify-content: flex-start; gap: 0.4rem; color: var(--muted); padding: 0.3rem 0.5rem; white-space: normal; text-align: left; }
   .subtitle { font-size: 1.15rem; color: var(--muted); margin-top: -0.3rem; }
@@ -512,22 +515,27 @@
   .new { color: var(--accent); }
   .readbtn { justify-self: start; align-self: flex-start; }
   .copies h2 { margin: 0.6rem 0 0; }
-  .copy { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1rem; color: var(--text); }
+  .copy { display: flex; align-items: flex-start; gap: 0.9rem; padding: 0.9rem 1rem; color: var(--text); }
   .copy a.avatar:hover, .copy a.owner:hover { text-decoration: none; }
   .owner { color: var(--text); }
-  .ask { display: grid; gap: 0.4rem; margin-top: 0.5rem; }
+  .ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-top: 0.5rem; }
   .grow { flex: 1; min-width: 0; }
   .fmt { color: var(--accent); }
   .tags { margin-top: 0.3rem; gap: 0.3rem; }
   .note { margin: 0.4rem 0 0; white-space: pre-wrap; }
-  .loaninfo { margin: 0.5rem 0 0; display: flex; align-items: center; gap: 0.35rem; color: var(--accent); font-weight: 500; flex-wrap: wrap; }
+  .loaninfo { margin: 0.5rem 0 0; display: flex; align-items: flex-start; gap: 0.35rem; color: var(--accent); font-weight: 500; }
+  .loaninfo :global(svg) { flex: none; margin-top: 0.2rem; }
+  .reading .spread { flex-wrap: nowrap; align-items: flex-start; gap: 0.6rem; }
+  .reading .fav { flex: none; }
   .loanacts { margin-top: 0.4rem; gap: 0.6rem; }
   button.small { padding: 0.35em 0.75em; font-size: 0.82rem; }
   a.small { font-size: 0.82rem; }
   .lendbtn { margin: 0; }
   .hist, .archived { margin-top: 2rem; }
-  .bookacts { gap: 0.4rem; justify-content: inherit; }
-  .bookacts .small { padding: 0.4em 0.8em; font-size: 0.85rem; }
+  /* gleich breite Knöpfe in einer Zeile, Symbol über der Beschriftung */
+  .bookacts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; width: 100%; max-width: 30rem; }
+  .bookacts > :global(*) { flex-direction: column; gap: 0.3rem; padding: 0.55rem 0.2rem; font-size: 0.8rem; white-space: normal; border-radius: 12px; }
+  .bookacts :global(svg) { margin: 0; }
   .bookacts .on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
   .bookacts label { cursor: pointer; }
   .hist h2 { margin-bottom: 1rem; }

@@ -28,19 +28,21 @@
 
 <p class="authors">
   {#if !authors.length}{t('book.unknownAuthor')}{/if}
-  {#each authors as a, i (a)}
-    <span class="au">{a}<button class="fol" class:on={followed.names?.has(a)} onclick={() => toggle(a)} aria-pressed={followed.names?.has(a) ?? false}
+  {#each authors as a (a)}
+    <span class="au"><span>{a}</span><button class="fol" class:on={followed.names?.has(a)} onclick={() => toggle(a)} aria-pressed={followed.names?.has(a) ?? false}
       title={followed.names?.has(a) ? t('authors.unfollow') : t('authors.follow')}>
       <Icon name={followed.names?.has(a) ? 'check' : 'plus'} size={12} /> {followed.names?.has(a) ? t('authors.following') : t('authors.follow')}
-    </button></span>{#if i < authors.length - 1}<span class="sep">, </span>{/if}
+    </button></span>
   {/each}
 </p>
 
 <style>
-  .authors { font-weight: 600; color: var(--accent); line-height: 1.9; }
-  .au { overflow-wrap: anywhere; hyphens: auto; }
-  .fol { margin-left: 0.35rem; vertical-align: middle; }
+  .authors { font-weight: 600; color: var(--accent); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1rem; }
+  @media (min-width: 720px) { .authors { justify-content: flex-start; } }
+  .au { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
+  /* optisch klein, Tippfläche trotzdem 44 px */
+  .fol { position: relative; min-height: 0; flex: none; }
+  .fol::after { content: ''; position: absolute; inset: -10px -4px; }
   .fol { font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-weight: 500; display: inline-flex; align-items: center; gap: 0.2rem; }
   .fol.on { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: transparent; color: var(--accent); }
-  .sep { color: var(--muted); }
 </style>

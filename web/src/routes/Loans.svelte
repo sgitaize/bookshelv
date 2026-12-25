@@ -63,7 +63,7 @@
 <section class="stack">
   <h1>{t('loan.title')}</h1>
 
-  <div class="segmented tabs">
+  <div class="segmented four">
     <button class:active={tab === 'lent'} onclick={() => (tab = 'lent')}>{t('loan.tabLent', { n: data?.lent.length ?? 0 })}</button>
     <button class:active={tab === 'borrowed'} onclick={() => (tab = 'borrowed')}>{t('loan.tabBorrowed', { n: data?.borrowed.length ?? 0 })}</button>
     <button class:active={tab === 'requests'} onclick={() => (tab = 'requests')}>{t('req.tab', { n: reqCount })}</button>
@@ -164,8 +164,6 @@
 </section>
 
 <style>
-  .tabs { align-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
-  .tabs button { flex-shrink: 0; }
   h2 { margin: 0.6rem 0 0; font-size: 1.1rem; }
   .msg { font-style: italic; }
   .status.accepted { color: var(--accent); font-weight: 600; }
@@ -174,7 +172,7 @@
   @media (max-width: 400px) { .list { grid-template-columns: 1fr; } }
   .loan { display: flex; gap: 0.9rem; padding: 0.9rem; align-items: flex-start; }
   .loan.overdue { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
-  .body { display: grid; gap: 0.25rem; min-width: 0; flex: 1; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; min-width: 0; flex: 1; }
   .body p { margin: 0; }
   .title { color: var(--text); font-weight: 600; }
   .who { font-size: 0.9rem; }
@@ -184,5 +182,5 @@
   .acts { margin-top: 0.4rem; gap: 0.4rem; }
   .small { font-size: 0.85rem; }
   button.small { padding: 0.4em 0.8em; }
-  .grow { flex: 1; }
+  .grow { flex: 1 1 10.5rem; }
 </style>

@@ -44,7 +44,7 @@
       {#if mode === 'archive'}
         <div class="reasons">
           <span class="lbl">{t('rm.reason')}</span>
-          <div class="segmented">
+          <div class="segmented four">
             {#each ['sold', 'given_away', 'lost', 'other'] as const as r}
               <button type="button" class:active={reason === r} onclick={() => (reason = r)}>{t(`rm.${r}` as Key)}</button>
             {/each}
@@ -68,9 +68,9 @@
   .opt.sel { border-color: var(--accent); background: var(--accent-soft); }
   .danger-opt.sel { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
   .opt input { width: 18px; height: 18px; margin-top: 0.15rem; accent-color: var(--accent); }
-  .opt span { display: grid; gap: 0.2rem; }
+  .opt span { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .opt small { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
-  .reasons { display: grid; gap: 0.35rem; padding-left: 0.4rem; }
+  .reasons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; padding-left: 0.4rem; }
   .lbl { font-size: 0.85rem; color: var(--muted); }
   .danger-btn { background: var(--danger); color: #fff; border-color: transparent; }
 </style>

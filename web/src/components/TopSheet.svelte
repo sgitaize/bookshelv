@@ -49,7 +49,7 @@
 </Sheet>
 
 <style>
-  .picks { list-style: none; padding: 0; margin: 0 0 0.8rem; display: grid; gap: 0.3rem; }
+  .picks { list-style: none; padding: 0; margin: 0 0 0.8rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   .picks li { display: flex; align-items: center; gap: 0.4rem; background: var(--surface-2); border-radius: 10px; padding: 0.3rem 0.5rem; }
   .rank { font-weight: 700; color: var(--accent); width: 1.4rem; text-align: center; }
   .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

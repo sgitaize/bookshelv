@@ -52,7 +52,7 @@
 <style>
   .month { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 1.2rem 0 0.5rem; }
   .month:first-child { margin-top: 0; }
-  ol { list-style: none; margin: 0; padding: 0 0 0 0.9rem; border-left: 2px solid var(--line); display: grid; gap: 0.7rem; }
+  ol { list-style: none; margin: 0; padding: 0 0 0 0.9rem; border-left: 2px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
   .ev { position: relative; display: flex; gap: 0.8rem; align-items: center; padding-left: 0.9rem; }
   .dot {
     position: absolute; left: calc(-0.9rem - 13px); top: 50%; translate: 0 -50%;

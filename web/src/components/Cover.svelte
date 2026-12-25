@@ -13,7 +13,9 @@
 
   const hue = $derived([...title].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7));
   // lange Wörter („Wunschbuch“, „Schatten“) kleiner setzen, damit sie nicht mitten im Wort brechen
-  const longest = $derived(Math.max(0, ...title.split(/\s+/).map(w => w.length)));
+  // ab 15 Zeichen wird getrennt statt weiter verkleinert – sonst ist „Buddenbrooks“ nicht mehr lesbar
+  const longest = $derived(Math.max(6, ...title.split(/[\s-]+/).map(w => w.length)));
+  const fit = $derived(Math.round(155 / (Math.min(14, longest) * (title.length > 60 ? 1.2 : 1))));
 </script>
 
 <div class="cover {size}" style="--hue: {hue}">
@@ -22,7 +24,7 @@
     {#if hidden}<span class="veil"><Icon name="shield" size={size === 'sm' ? 16 : 26} /></span>{/if}
   {:else}
     <div class="generated">
-      <span class="t" style="--fit: {Math.round(120 / Math.max(longest, 6))}cqi">{title}</span>
+      <span class="t" class:split={longest > 14} style="--fit: {fit}cqi">{title}</span>
       {#if authors.length}<span class="a">{authors[0]}</span>{/if}
     </div>
   {/if}
@@ -60,8 +62,10 @@
     background: linear-gradient(160deg, hsl(var(--hue) 35% 42%), hsl(calc(var(--hue) + 30) 40% 28%));
     color: hsl(var(--hue) 40% 92%);
   }
-  .t { font-weight: 600; font-size: 0.95em; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
-  /* längstes Wort passt in die Breite (Innenraum ~72 %, Zeichen ~0,6 em) */
+  .t { font-weight: 600; font-size: 0.95em; line-height: 1.15; overflow-wrap: anywhere; hyphens: manual; }
+  .t.split { hyphens: auto; }
+  /* längstes Wort passt in die Breite (Zeichen ~0,6 em) */
+  .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; line-clamp: 7; overflow: hidden; }
   .generated { container-type: inline-size; }
   .generated .t { font-size: min(0.95em, var(--fit)); }
   .a { font-size: min(0.7em, 9cqi); opacity: 0.8; }

@@ -73,7 +73,7 @@
   .edit .idx { flex: 0 1 6rem; }
   .next { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; margin: 0.5rem 0; color: var(--text); }
   .next:hover { text-decoration: none; }
-  .next .grow { display: grid; gap: 0.1rem; min-width: 0; flex: 1; }
+  .next .grow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; min-width: 0; flex: 1; }
   .next strong { overflow-wrap: anywhere; hyphens: auto; }
   .kicker { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
   .add { justify-self: start; align-self: flex-start; margin: 0.3rem 0; }

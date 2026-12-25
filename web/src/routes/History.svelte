@@ -121,7 +121,7 @@
 <style>
   section { max-width: 820px; margin: 0 auto; }
   .more { justify-self: center; }
-  .filters { display: grid; gap: 0.7rem; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
   .row { flex-wrap: nowrap; }
   .grow { flex: 1; min-width: 0; }
   select { width: auto; max-width: 45%; }

@@ -67,7 +67,7 @@
 </Sheet>
 
 <style>
-  .reasons { display: grid; gap: 0.4rem; }
+  .reasons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
   .check { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; cursor: pointer; font-size: 0.92rem; }
   .check input { width: auto; margin: 0; flex: none; }
 </style>

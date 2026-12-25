@@ -98,7 +98,7 @@
 <style>
   .book { margin: 0; font-weight: 500; }
   .lbl { font-size: 0.88rem; color: var(--muted); font-weight: 500; }
-  .field { display: grid; gap: 0.35rem; }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; }
   small { color: var(--muted); font-size: 0.8rem; }
   .quick { gap: 0.4rem; }
   .quick button { padding: 0.35em 0.8em; font-size: 0.85rem; border-radius: 999px; }

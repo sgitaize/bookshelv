@@ -107,7 +107,8 @@
     } catch (e) { toastError(e); } finally { refreshing = false; }
   }
 
-  const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
+  const num = (n: number, d: number) => n.toLocaleString(i18n.locale, { maximumFractionDigits: d });
+  const mb = (b: number) => b < 1024 * 1024 ? `${num(b / 1024, 0)} KB` : `${num(b / 1024 / 1024, 1)} MB`;
   const date = (d: string | null) => d ? fmtDate(d) : '–';
 </script>
 
@@ -234,7 +235,7 @@
   .urow { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.8rem 0; border-top: 1px solid var(--line); }
   .urow.dis { opacity: 0.6; }
   .acts button.small, button.small { padding: 0.4em 0.8em; font-size: 0.82rem; }
-  .pwbox { position: fixed; z-index: 60; left: 50%; top: 50%; translate: -50% -50%; width: min(420px, 92vw); display: grid; gap: 0.8rem; }
+  .pwbox { position: fixed; z-index: 60; left: 50%; top: 50%; translate: -50% -50%; width: min(420px, 92vw); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
   .pwbox code { font-size: 1.4rem; background: var(--surface-2); padding: 0.6rem; border-radius: 8px; text-align: center; user-select: all; }
   .opgrid { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 </style>

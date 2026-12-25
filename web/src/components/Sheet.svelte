@@ -53,6 +53,7 @@
     max-height: 92dvh;
     overflow: auto;
     outline: none;
+    text-align: left;
     background: var(--surface);
     border-radius: 22px 22px 0 0;
     border: 1px solid var(--line);

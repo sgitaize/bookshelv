@@ -49,7 +49,7 @@
       <div class="card imp" class:undone={!!i.undoneAt}>
         <div class="spread">
           <div class="head">
-            <strong>{i.source}</strong>{#if i.filename}{' '}<span class="muted small">· {i.filename}</span>{/if}
+            <strong>{i.source}</strong>{#if i.filename}<p class="muted small">{i.filename}</p>{/if}
             <p class="muted small">{when(i.createdAt)} · {t('imp.entries', { n: i.total })}</p>
             {#if i.status === 'running'}<p class="small"><span class="chip accent">{t('imp.statusRunning', { n: i.done, total: i.total })}</span> <a href="/import">{t('imp.showProgress')}</a></p>
             {:else if i.status === 'cancelled'}<p class="small"><span class="chip">{t('imp.statusCancelled', { n: i.done, total: i.total })}</span></p>{/if}
@@ -75,9 +75,9 @@
 <style>
   section { max-width: 720px; margin: 0 auto; }
   .new { justify-self: start; }
-  .imp { padding: 0.9rem 1rem; display: grid; gap: 0.4rem; }
+  .imp { padding: 0.9rem 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
   .imp.undone { opacity: 0.6; }
   .head { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
   .head p { margin: 0.1rem 0 0; }
-  .parts { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; display: grid; gap: 0.1rem; }
+  .parts { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
 </style>

@@ -22,7 +22,7 @@
 
   const href = (n: NotificationItem) =>
     n.type === 'report_new' ? '/admin' : n.type === 'import_done' ? '/imports' : n.type === 'list_shared' ? `/lists/${n.refId}` : n.type.startsWith('friend') && !n.actor?.id ? `/people/remote/${n.refId}` : n.type === 'invite_accepted' || n.type.startsWith('friend') ? `/people/${n.actor?.id}` : n.type === 'loan_request' ? '/loans?tab=requests' : n.type.startsWith('buddy') ? `/reads/${n.refId}` : n.type === 'author_new' ? (n.book ? `/book/${n.book.id}` : n.release?.isbn13 ? `/add?tab=search&q=${n.release.isbn13}` : '/authors') : n.type === 'loan_declined' && n.book ? `/book/${n.book.id}` : n.type === 'loan_new' ? '/loans?tab=borrowed' : n.type.startsWith('loan') ? '/loans' : n.type === 'wish_available' && n.book ? `/book/${n.book.id}` : n.book ? `/book/${n.book.id}` : '/';
-  const text = (n: NotificationItem) => t(`notif.${n.type}` as Key, { name: n.actor?.displayName ?? '–', title: n.book?.title ?? n.list?.name ?? n.release?.title ?? '' });
+  const text = (n: NotificationItem) => t(`notif.${n.type}` as Key, { name: n.actor?.displayName ?? '–', title: n.book?.title ?? n.list?.name ?? n.release?.title ?? n.title ?? '' });
 </script>
 
 <section class="stack">
@@ -67,7 +67,7 @@
 
 <style>
   section { max-width: 720px; margin: 0 auto; }
-  .list { display: grid; gap: 0.5rem; }
+  .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .item { display: flex; gap: 0.8rem; align-items: center; padding: 0.8rem; color: var(--text); }
   .item:hover { text-decoration: none; border-color: var(--surface-3); }
   .item.new { border-color: var(--accent); background: var(--accent-soft); }

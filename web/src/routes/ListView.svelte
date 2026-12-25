@@ -274,7 +274,7 @@
     td.ttl { min-width: 0; }
     td.muted { min-width: 0; }
   }
-  .items { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
+  .items { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; }
   .item { display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.7rem; }
   .pos { width: 1.5rem; text-align: center; font-weight: 700; color: var(--accent); flex: none; }
   .cov { flex: none; }

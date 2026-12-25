@@ -38,11 +38,12 @@
 </figure>
 
 <style>
-  .mood { margin: 0; position: relative; --mood-light: #6cc7a3; --mood-dark: #7a5ca8; }
+  .mood { margin: 0; position: relative; padding-right: 3.2rem; --mood-light: #6cc7a3; --mood-dark: #7a5ca8; }
   svg { width: 100%; height: auto; display: block; overflow: visible; }
   .mid { stroke: var(--line); stroke-dasharray: 3 4; }
   .ends { position: absolute; top: 0; right: 0; bottom: 1.4rem; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
   .ends span { font-size: 0.66rem; color: var(--muted); }
   .xaxis { display: flex; justify-content: space-between; margin-top: 0.3rem; }
-  .xaxis span { font-size: 0.66rem; color: var(--muted); flex: 1; text-align: center; min-width: 0; overflow: hidden; }
+  .xaxis span { font-size: 0.66rem; color: var(--muted); flex: 1; text-align: center; min-width: 0; white-space: nowrap; }
+  @media (max-width: 360px) { .mood { padding-right: 2.6rem; } .xaxis span { font-size: 0.55rem; } }
 </style>

@@ -86,7 +86,7 @@
   .pick strong { font-size: 1.05rem; }
   .pick p { margin: 0.2rem 0 0; }
   .center { text-align: center; }
-  .field { display: grid; gap: 0.35em; margin: 0.7rem 0; font-size: 0.88rem; color: var(--muted); }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35em; margin: 0.7rem 0; font-size: 0.88rem; color: var(--muted); }
   .field > span { font-weight: 500; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   .chips button { font-size: 0.8rem; padding: 0.3em 0.75em; border-radius: 999px; white-space: normal; }

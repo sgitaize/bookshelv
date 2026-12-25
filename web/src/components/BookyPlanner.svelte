@@ -122,20 +122,20 @@
 </div>
 
 <style>
-  .planner { display: grid; gap: 0.6rem; }
+  .planner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
   .lbl { font-size: 0.85rem; color: var(--muted); }
   .only { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.75rem; border: 1px solid var(--accent); border-radius: 12px; }
   .only input, .head input { width: auto; flex: none; margin-top: 0.2rem; }
   .row-card.off { opacity: 0.6; }
-  .row-card { display: grid; gap: 0.5rem; justify-items: start; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+  .row-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; justify-items: start; padding: 0.75rem; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
   .head { overflow-wrap: anywhere; hyphens: auto; display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; }
   .targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 16px; width: 100%; max-width: 26rem; }
   .targets button { white-space: normal; }
   .targets button.wide { grid-column: 1 / -1; }
-  .cases ul { margin: 0.4rem 0 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
+  .cases ul { margin: 0.4rem 0 0; padding-left: 1.2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   .cases summary { cursor: pointer; color: var(--accent); }
   .pickbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-  .picker { display: grid; gap: 0.5rem; width: 100%; }
+  .picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; width: 100%; }
   .filter { flex: 1; min-width: 10rem; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
   .book {
@@ -147,6 +147,6 @@
   .book.on .box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .bt { display: grid; min-width: 0; }
   .title { overflow-wrap: anywhere; hyphens: auto; font-weight: 500; }
-  .field { display: grid; gap: 0.25rem; width: 100%; }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; width: 100%; }
   .field span { font-size: 0.85rem; color: var(--muted); }
 </style>

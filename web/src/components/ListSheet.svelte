@@ -47,7 +47,7 @@
 </Sheet>
 
 <style>
-  .ls { display: grid; gap: 0.45rem; margin-bottom: 1rem; }
+  .ls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45rem; margin-bottom: 1rem; }
   .check { cursor: pointer; font-weight: 500; }
   .newl { flex-wrap: nowrap; }
   .newl input { flex: 1; min-width: 0; }

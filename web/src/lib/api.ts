@@ -204,6 +204,8 @@ export type NotificationItem = {
   id: number; type: 'loan_new' | 'loan_returned' | 'comment' | 'comment_reply' | 'invite_accepted' | 'loan_due' | 'loan_overdue' | 'wish_available' | 'import_done' | 'list_shared' | 'loan_request' | 'loan_declined' | 'buddy_invite' | 'buddy_post' | 'author_new' | 'friend_request' | 'friend_accepted' | 'report_new'; refId: number | null; createdAt: string; read: boolean;
   actor: { id: number | null; displayName: string; avatarUrl: string | null } | null; book: BookBrief | null; list: { id: number; name: string } | null;
   release?: { title: string; isbn13: string | null } | null;
+  /** Titel ohne Katalogeintrag (Leihgabe von einer anderen Instanz) */
+  title?: string | null;
 };
 
 export type AuthorRelease = { id: number; title: string; isbn13: string | null; year: number; firstSeen: string; upcoming: boolean; bookId: number | null; coverUrl: string | null };

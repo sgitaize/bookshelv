@@ -25,7 +25,7 @@
 
 <style>
   .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem 0.6rem; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
-  a { display: grid; gap: 0.2rem; color: inherit; text-decoration: none; }
+  a { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; color: inherit; text-decoration: none; }
   .t { font-size: 0.78rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .a { font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

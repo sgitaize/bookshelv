@@ -77,19 +77,19 @@
 <style>
   .back { display: inline-flex; align-items: center; gap: 0.3rem; }
   h1 { overflow-wrap: anywhere; hyphens: auto; margin-bottom: 0; }
-  .vols { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .vols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .vol { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; color: var(--text); }
   .vol:hover { text-decoration: none; }
   .vol.next { border-color: var(--accent); }
   .idx { width: 2.2rem; text-align: center; font-weight: 700; color: var(--accent); flex-shrink: 0; }
-  .grow { display: grid; gap: 0.2rem; min-width: 0; flex: 1; }
+  .grow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; min-width: 0; flex: 1; }
   .grow strong { overflow-wrap: anywhere; hyphens: auto; }
   .chips { display: flex; gap: 0.3rem; flex-wrap: wrap; }
   .st.read { background: color-mix(in srgb, var(--accent) 25%, transparent); }
   .nextchip { color: var(--accent); }
   .grid { display: grid; gap: 0.7rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
   @media (max-width: 400px) { .grid { grid-template-columns: 1fr; } }
-  .ser { display: grid; gap: 0.4rem; padding: 0.9rem; color: var(--text); }
+  .ser { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; padding: 0.9rem; color: var(--text); }
   .ser:hover { text-decoration: none; }
   .stackcv { display: flex; }
   .stackcv .cv { margin-right: -14px; }

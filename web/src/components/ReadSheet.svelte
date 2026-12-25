@@ -53,12 +53,12 @@
     {/if}
     <label class="field">{t('reads.note')}<input bind:value={note} maxlength="300" placeholder={t('reads.notePh')} /></label>
     <label class="field">{t('reads.endsAt')}<input type="date" bind:value={endsAt} /></label>
-    <button class="primary" disabled={busy || !picked.length} onclick={start}>{t('reads.startBtn', { n: picked.length })}</button>
+    <button class="primary" disabled={busy || !picked.length} onclick={start}>{picked.length ? t('reads.startBtn', { n: picked.length }) : t('reads.start')}</button>
   </div>
 </Sheet>
 
 <style>
-  .people { display: grid; gap: 0.35rem; max-height: 40vh; overflow-y: auto; }
+  .people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; max-height: 40vh; overflow-y: auto; }
   .person { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; min-width: 0; }
   .person.on { border-color: var(--accent); }
   .person input { width: auto; margin: 0; }

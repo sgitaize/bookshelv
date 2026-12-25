@@ -70,6 +70,6 @@
   .list { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   @media (max-width: 400px) { .list { grid-template-columns: 1fr; } }
   .item { display: flex; gap: 0.9rem; align-items: center; padding: 0.8rem; }
-  .body { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+  .body { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
   .title { color: var(--text); font-weight: 600; }
 </style>

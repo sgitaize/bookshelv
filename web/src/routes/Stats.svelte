@@ -221,7 +221,7 @@
       <div class="card libcard">
         <h2>{t('stats.libLanguages')}</h2>
         <p class="sub">{t('stats.libLanguagesSub')} · {summary(lib, x => langName(x.name))}</p>
-        <HBarChart label={t('stats.libLanguages')} data={lib.map(x => ({ label: langName(x.name), value: x.n, pct: t('stats.ofRead', { n: nf(x.n), r: nf(x.read) }) }))}
+        <HBarChart label={t('stats.libLanguages')} data={lib.map(x => ({ label: langName(x.name), value: x.n, pct: t('stats.libRead', { r: nf(x.read) }) }))}
           onpick={i => router.go(`/library?filter=lang:${lib[i].name}`)} />
       </div>
     {/if}
@@ -237,20 +237,21 @@
   .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
   .kinds { align-self: start; max-width: 100%; overflow-x: auto; }
   .kinds button { white-space: nowrap; }
+  @media (max-width: 480px) { .kinds { width: 100%; } .kinds button { padding-inline: 0.4em; } }
   .pickp { max-width: 20rem; }
   .custom { align-items: end; gap: 0.6rem; flex-wrap: wrap; }
   .custom .field { flex: 1 1 9rem; }
   .chips button { font-size: 0.85rem; padding: 0.4em 0.9em; border-radius: 999px; }
   .chips button.active { background: var(--accent); color: var(--accent-ink); }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.7rem; }
-  .tile { display: grid; gap: 0.1rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.7rem; }
+  .tile { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
   .tile b { font-size: 1.8rem; font-weight: 600; color: var(--text); line-height: 1.1; }
   .tile span { color: var(--muted); font-size: 0.82rem; }
   .tile small { color: var(--muted); font-size: 0.75rem; }
   .charts { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
-  .charts h2 { font-size: 1rem; margin-bottom: 0.3rem; }
+  .charts h2 { font-size: 1rem; margin-bottom: 1.1rem; }
   .sub { color: var(--muted); font-size: 0.82rem; margin: 0 0 1.1rem; }
-  .charts h2:has(+ :not(.sub)) { margin-bottom: 1.2rem; }
+  .charts .sub { margin-top: -0.8rem; }
   .hint { margin: 0; font-style: italic; }
   .wide { grid-column: 1 / -1; }
 </style>

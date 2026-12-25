@@ -33,7 +33,7 @@
 {/if}
 
 <style>
-  .native { display: grid; gap: 0.6rem; justify-items: center; text-align: center; padding: 1.6rem 1rem; }
+  .native { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; justify-items: center; text-align: center; padding: 1.6rem 1rem; }
   .big { font-size: 1.05rem; padding: 0.85em 1.4em; display: inline-flex; gap: 0.5em; align-items: center; }
   .native p { margin: 0; }
 </style>
