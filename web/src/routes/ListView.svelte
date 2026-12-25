@@ -167,7 +167,7 @@
         {#each l.items as it, i (it.book.id)}
           <li class="card item">
             <span class="pos">{i + 1}</span>
-            <a href="/book/{it.book.id}" class="cov"><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} size="sm" /></a>
+            <a href="/book/{it.book.id}" class="cov" aria-label={it.book.title}><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} size="sm" /></a>
             <a href="/book/{it.book.id}" class="grow">
               <strong>{it.book.title}</strong>
               <span class="muted small">{it.book.authors.join(', ')}{#if it.myStatus !== 'unread'}{' '}· {labels.read[it.myStatus]}{/if}{#if it.addedBy}{' '}· {t('list.addedBy', { name: it.addedBy.displayName })}{/if}</span>

@@ -44,7 +44,7 @@
     <div class="list">
       {#each items as w (w.book.id)}
         <div class="card item">
-          <a href="/book/{w.book.id}"><Cover url={w.book.coverUrl} title={w.book.title} authors={w.book.authors} size="sm" /></a>
+          <a href="/book/{w.book.id}" aria-label={w.book.title}><Cover url={w.book.coverUrl} title={w.book.title} authors={w.book.authors} size="sm" /></a>
           <div class="body">
             <a href="/book/{w.book.id}" class="title">{w.book.title}</a>
             <span class="muted small">{w.book.authors.join(', ')}</span>

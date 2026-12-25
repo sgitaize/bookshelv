@@ -36,7 +36,7 @@
         <li class="ev {e.type}">
           <span class="dot" aria-hidden="true">{icon[e.type]}</span>
           {#if !compact}
-            <a href="/book/{e.book.id}" class="cv"><Cover url={e.book.coverUrl} title={e.book.title} authors={e.book.authors} size="sm" /></a>
+            <a href="/book/{e.book.id}" class="cv" aria-label={e.book.title}><Cover url={e.book.coverUrl} title={e.book.title} authors={e.book.authors} size="sm" /></a>
           {/if}
           <div class="body">
             <span class="what">{label(e)}{#if e.rating}{' '}<Stars value={e.rating} size={13} />{/if}</span>

@@ -78,7 +78,7 @@
   <section class="stack">
     <a href="/reads" class="back small"><Icon name="back" size={14} /> {t('reads.title')}</a>
     <header class="head">
-      <a href="/book/{data.book.id}" class="cv"><Cover url={data.book.coverUrl} title={data.book.title} authors={data.book.authors} size="sm" /></a>
+      <a href="/book/{data.book.id}" class="cv" aria-label={data.book.title}><Cover url={data.book.coverUrl} title={data.book.title} authors={data.book.authors} size="sm" /></a>
       <div class="grow">
         <p class="kicker">{t('reads.kicker')}</p>
         <h1><a href="/book/{data.book.id}">{data.book.title}</a></h1>

@@ -81,7 +81,7 @@
       <div class="list">
         {#each data.requests.incoming as r (r.id)}
           <article class="card loan">
-            <a href="/book/{r.book.id}" class="cv"><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} size="sm" /></a>
+            <a href="/book/{r.book.id}" class="cv" aria-label={r.book.title}><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} size="sm" /></a>
             <div class="body">
               <a href="/book/{r.book.id}" class="title">{r.book.title}</a>
               <p class="who">{t('req.wants', { name: r.requester.displayName })} · {fmtDate(r.createdAt)}</p>
@@ -109,7 +109,7 @@
       <div class="list">
         {#each data.requests.outgoing as r (r.id)}
           <article class="card loan">
-            <a href="/book/{r.book.id}" class="cv"><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} size="sm" /></a>
+            <a href="/book/{r.book.id}" class="cv" aria-label={r.book.title}><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} size="sm" /></a>
             <div class="body">
               <a href="/book/{r.book.id}" class="title">{r.book.title}</a>
               <p class="who">{t('req.askedFrom', { name: r.owner.displayName })} · {fmtDate(r.createdAt)}</p>
@@ -128,7 +128,7 @@
     <div class="list">
       {#each list as l (l.id)}
         <article class="card loan" class:overdue={l.overdue}>
-          <a href={l.book.id ? `/book/${l.book.id}` : undefined} class="cv"><Cover url={l.book.coverUrl} title={l.book.title} authors={l.book.authors} size="sm" /></a>
+          <a href={l.book.id ? `/book/${l.book.id}` : undefined} class="cv" aria-label={l.book.title}><Cover url={l.book.coverUrl} title={l.book.title} authors={l.book.authors} size="sm" /></a>
           <div class="body">
             <a href={l.book.id ? `/book/${l.book.id}` : undefined} class="title">{l.book.title}</a>
             <p class="who">

@@ -93,7 +93,7 @@
             <div class="inner">
               <div class="shelf">
                 {#each shelfBooks as b (b.id)}
-                  <a href="/book/{b.id}"><Cover url={b.coverUrl} title={b.title} authors={b.authors} /></a>
+                  <a href="/book/{b.id}" aria-label={b.title}><Cover url={b.coverUrl} title={b.title} authors={b.authors} /></a>
                 {/each}
               </div>
               <div class="board"></div>
@@ -108,7 +108,7 @@
         <div class="section-head"><h2>{t('profile.reading')}</h2></div>
         <div class="book-row">
           {#each p.reading as b (b.id)}
-            <a href="/book/{b.id}"><Cover url={b.coverUrl} title={b.title} authors={b.authors} /></a>
+            <a href="/book/{b.id}" aria-label={b.title}><Cover url={b.coverUrl} title={b.title} authors={b.authors} /></a>
           {/each}
         </div>
       {/if}

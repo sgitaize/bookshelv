@@ -70,7 +70,7 @@
         {#each home.reading as r (`${r.book.id}-${r.rereadId ?? 0}`)}
           {@const pct = percent(r.progress, r.book.pages)}
           <div class="reading">
-            <a href="/book/{r.book.id}"><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} /></a>
+            <a href="/book/{r.book.id}" aria-label={r.book.title}><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} /></a>
             <div class="prog">
               <button class="bar" onclick={() => (editing = r)} aria-label={t('progress.enter')}>
                 <span class="pct">{t('pct', { n: pct })}</span>
@@ -114,7 +114,7 @@
       </div>
       <div class="book-row">
         {#each home.toRead as it (it.id)}
-          <a href="/book/{it.book.id}"><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} /></a>
+          <a href="/book/{it.book.id}" aria-label={it.book.title}><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} /></a>
         {/each}
       </div>
       <button class="small ghost nextbtn" onclick={() => (nextOpen = true)}><Icon name="sparkle" size={16} /> {t('next.title')}</button>
@@ -129,7 +129,7 @@
       </div>
       <div class="book-row">
         {#each home.recentlyRead as r (r.book.id)}
-          <a href="/book/{r.book.id}"><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} /></a>
+          <a href="/book/{r.book.id}" aria-label={r.book.title}><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} /></a>
         {/each}
       </div>
     </section>
@@ -153,7 +153,7 @@
       </div>
       <div class="book-row">
         {#each home.recentlyAdded as it (it.id)}
-          <a href="/book/{it.book.id}"><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} /></a>
+          <a href="/book/{it.book.id}" aria-label={it.book.title}><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} /></a>
         {/each}
       </div>
     </section>

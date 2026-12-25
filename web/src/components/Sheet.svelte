@@ -52,6 +52,7 @@
     left: 0; right: 0; bottom: 0;
     max-height: 92dvh;
     overflow: auto;
+    overscroll-behavior: contain;
     outline: none;
     text-align: left;
     background: var(--surface);

@@ -320,7 +320,7 @@
         </div>
         {#each massAdded as m (m.copyId)}
           <div class="row massrow">
-            <a href="/book/{m.book.id}" class="mcov"><Cover url={m.book.coverUrl} title={m.book.title} authors={m.book.authors} size="sm" /></a>
+            <a href="/book/{m.book.id}" class="mcov" aria-label={m.book.title}><Cover url={m.book.coverUrl} title={m.book.title} authors={m.book.authors} size="sm" /></a>
             <span class="grow"><strong>{m.book.title}</strong><span class="muted small">{m.book.authors.join(', ')}</span>{#if m.read || m.prev === 'read'}<span class="readtag small"><Icon name="check" size={14} /> {t('read.read')}</span>{/if}</span>
             <button class="icon ghost" onclick={() => unmass(m.copyId)} aria-label={t('scan.undoOne')}><Icon name="x" size={18} /></button>
           </div>
@@ -377,7 +377,7 @@
       <h3>{t('add.justAdded')}</h3>
       <div class="added">
         {#each added as b, i (i)}
-          <a href="/book/{b.id}"><Cover url={b.coverUrl} title={b.title} authors={b.authors} size="sm" /></a>
+          <a href="/book/{b.id}" aria-label={b.title}><Cover url={b.coverUrl} title={b.title} authors={b.authors} size="sm" /></a>
         {/each}
       </div>
     </div>
