@@ -87,8 +87,11 @@ export function tidySeries() {
   for (const g of prefixes.values()) if (new Set(g.map(b => seriesKey(b.title))).size > 1) for (const b of g) save(b, { series: canonicalSeries(titlePrefix(g[0].title), authorsOf(b)) });
 }
 
+// Die DNB drosselt schon bei wenigen Anfragen pro Sekunde (429) und trifft dann auch die normale Buchsuche → gemächlich
+const PAUSE = Number(process.env.BOOKSHELV_SERIES_PAUSE_MS) || 3000;
+
 let running = false;
-export async function refreshSeries(pauseMs = 400) {
+export async function refreshSeries(pauseMs = PAUSE) {
   if (running) return;
   running = true;
   try {
@@ -99,7 +102,7 @@ export async function refreshSeries(pauseMs = 400) {
       if (await check(b)) failed = 0;
       // mehrmals hintereinander keine Antwort: gedrosselt oder offline → der nächste Lauf macht weiter
       else if (++failed >= 3) break;
-      await new Promise(r => setTimeout(r, pauseMs));
+      await new Promise(r => setTimeout(r, failed ? pauseMs * 10 : pauseMs));
     }
     tidySeries();
   } finally { running = false; }

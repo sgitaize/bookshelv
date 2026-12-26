@@ -108,7 +108,7 @@ try {
   eq('Rolle ohne öffnende Klammer', (await get('9783423716529')).authors, ['Sarah Maas']);
   srv.kill(); await new Promise(r => srv.once('exit', r));
   throttled = false;
-  srv = await start({ BOOKSHELV_SERIES_DELAY_MS: '100' });
+  srv = await start({ BOOKSHELV_SERIES_DELAY_MS: '100', BOOKSHELV_SERIES_PAUSE_MS: '50' });
   for (let i = 0; i < 80 && !(await get('9783551584557')).series; i++) await new Promise(r => setTimeout(r, 100));
   const S = async i => { const b = await get(i); return [b.title, b.series, b.seriesIndex]; };
   eq('nachgeholt', await S('9783423716529'), ['Kriegerin im Schatten', 'Throne of glass', 2]);
