@@ -128,7 +128,7 @@ export function applyAppExtras(userId: number, book: BookRow, x: AppExtras, imp:
   if (!cur.publisher && text(x.publisher, 200)) fill.publisher = text(x.publisher, 200);
   if (!cur.year && Number.isInteger(x.year)) fill.year = x.year;
   if (!cur.pages && Number.isInteger(x.pages) && x.pages! > 0) fill.pages = x.pages;
-  if (!cur.series && text(x.series, 200)) { fill.series = canonicalSeries(text(x.series, 200)); fill.series_index = typeof x.seriesIndex === 'number' ? x.seriesIndex : null; }
+  if (!cur.series && text(x.series, 200)) { fill.series = canonicalSeries(text(x.series, 200), JSON.parse(cur.authors) as string[]); fill.series_index = typeof x.seriesIndex === 'number' ? x.seriesIndex : null; }
   if (Object.keys(fill).length) {
     journal.before(imp, 'books', { id: book.id });
     db.prepare(`UPDATE books SET ${Object.keys(fill).map(k => `${k} = :${k}`).join(', ')} WHERE id = :id`).run({ ...fill, id: book.id } as Record<string, string | number | null>);

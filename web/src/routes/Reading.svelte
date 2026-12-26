@@ -1,9 +1,11 @@
 <script lang="ts">
   // Lesen → Aktuell: was läuft, was als Nächstes kommt, was zuletzt fertig wurde
-  import { api, type Home } from '../lib/api.ts';
+  import { api, type BookBrief, type Home } from '../lib/api.ts';
   import { t } from '../lib/i18n.svelte.ts';
   import { toastError } from '../lib/state.svelte.ts';
-  import Cover from '../components/Cover.svelte';
+  import BookItems from '../components/BookItems.svelte';
+  import ViewSwitch from '../components/ViewSwitch.svelte';
+  import { views } from '../lib/view.svelte.ts';
   import Icon from '../components/Icon.svelte';
   import Loading from '../components/Loading.svelte';
   import NextSheet from '../components/NextSheet.svelte';
@@ -28,13 +30,10 @@
       <div>
         <div class="section-head">
           <h2>{t('home.toRead', { n: home.toReadCount })}</h2>
+          <ViewSwitch place="reading" />
           <a href="/library?filter=unread" aria-label={t('home.allUnread')}><Icon name="arrow" /></a>
         </div>
-        <div class="book-row">
-          {#each home.toRead as it (it.id)}
-            <a href="/book/{it.book.id}" aria-label={it.book.title}><Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} /></a>
-          {/each}
-        </div>
+        {@render books(home.toRead)}
         <button class="small ghost" onclick={() => (nextOpen = true)}><Icon name="sparkle" size={16} /> {t('next.title')}</button>
       </div>
     {/if}
@@ -42,19 +41,26 @@
       <div>
         <div class="section-head">
           <h2>{t('home.recentlyRead')}</h2>
+          {#if !home.toRead.length}<ViewSwitch place="reading" />{/if}
           <a href="/library?filter=read" aria-label={t('home.allRead')}><Icon name="arrow" /></a>
         </div>
-        <div class="book-row">
-          {#each home.recentlyRead as r (r.book.id)}
-            <a href="/book/{r.book.id}" aria-label={r.book.title}><Cover url={r.book.coverUrl} title={r.book.title} authors={r.book.authors} /></a>
-          {/each}
-        </div>
+        {@render books(home.recentlyRead)}
       </div>
     {/if}
   {/if}
 </section>
+
+{#snippet books(items: { book: BookBrief }[])}
+  <div class:covers={views.reading !== 'list'}>
+    <BookItems {items} view={views.reading === 'list' ? 'list' : 'grid'} book={it => it.book} key={it => it.book.id} href={it => `/book/${it.book.id}`} />
+  </div>
+{/snippet}
 <NextSheet open={nextOpen} onclose={() => (nextOpen = false)} />
 
 <style>
   .stack { gap: 1.6rem; }
+  /* Cover: je Abschnitt eine seitlich scrollbare Reihe */
+  .covers { overflow-x: auto; padding: 0.3rem 0 0.8rem; scrollbar-width: none; }
+  .covers :global(.covers) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 92px; gap: 0.9rem; }
+  @media (min-width: 760px) { .covers :global(.covers) { grid-auto-columns: 120px; } }
 </style>

@@ -2,6 +2,7 @@
 • Startseite beginnt mit den Büchern, die du gerade liest
 • Aufgeräumte Buchseite mit gleich großen Aktionen
 • Lesedaten gehen bei einem falschen Tipp nicht mehr verloren, Zweitlektüren haben eigenen Fortschritt
-• Reihen zeigen fehlende Bände
+• Überall zwischen Cover- und Listenansicht wechseln: Regal, Wunschliste, Leselisten, Reihen und mehr
+• Reihen werden viel besser erkannt und zeigen fehlende Bände
 • Lange Titel und Namen werden nicht mehr abgeschnitten
 • Viele Fehler bei Verleih, Import und Verlauf behoben

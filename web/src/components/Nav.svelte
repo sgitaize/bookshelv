@@ -72,6 +72,8 @@
   .brand img { border-radius: 8px; }
   .brand:hover { text-decoration: none; }
   .search { flex: 1; position: relative; display: flex; align-items: center; max-width: 520px; }
+  /* iPad hochkant: Glocke und Profil stehen rechts am Rand, nicht mitten in der Leiste */
+  @media (max-width: 999px) { .search { max-width: none; } }
   .search input { padding-right: 3rem; border-radius: 10px; }
   .scan { position: absolute; right: 0.6rem; color: var(--text); display: grid; place-items: center; padding: 0.2rem; }
   .bell { position: relative; color: var(--text); display: grid; place-items: center; padding: 0.4rem; border-radius: 999px; }

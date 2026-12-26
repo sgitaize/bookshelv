@@ -614,7 +614,7 @@ export default {
   "list.view": "View",
   "list.viewList": "List",
   "list.viewTable": "Table",
-  "list.viewGrid": "Grid",
+  "list.viewGrid": "Covers",
   "list.colTitle": "Title",
   "list.colAuthor": "Author",
   "list.colYear": "Year",

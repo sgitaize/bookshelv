@@ -7,6 +7,8 @@
   import { router } from '../lib/router.svelte.ts';
   import { t, tn, fmtDate } from '../lib/i18n.svelte.ts';
   import Cover from '../components/Cover.svelte';
+  import ViewSwitch from '../components/ViewSwitch.svelte';
+  import { views } from '../lib/view.svelte.ts';
   import Sheet from '../components/Sheet.svelte';
   import Icon from '../components/Icon.svelte';
   import BookPicker from '../components/BookPicker.svelte';
@@ -20,14 +22,7 @@
   let people = $state<ListMember[]>([]);
   let pick = $state('');
   let form = $state({ name: '', description: '', visibility: 'instance' as ListVisibility });
-  // Ansicht der Liste (Liste, Tabelle, quadratisches Raster) – gilt für alle Listen, bleibt auf dem Gerät gespeichert
-  const VIEWS = ['list', 'table', 'grid'] as const;
-  type View = (typeof VIEWS)[number];
-  const VIEW_KEY = 'bookshelv-list-view';
-  let view = $state<View>(VIEWS.find(v => v === localStorage.getItem(VIEW_KEY)) ?? 'list');
-  const viewIcon = { list: 'list', table: 'table', grid: 'grid' } as const;
-  const viewLabel = (v: View) => t(v === 'list' ? 'list.viewList' : v === 'table' ? 'list.viewTable' : 'list.viewGrid');
-  function setView(v: View) { view = v; try { localStorage.setItem(VIEW_KEY, v); } catch { /* voll */ } }
+  const view = $derived(views.lists);
 
   const load = () => api.get<ReadingList>(`/lists/${id}`).then(r => (l = r)).catch(toastError);
   $effect(() => { load(); });
@@ -119,11 +114,7 @@
     <div class="spread toolbar">
       {#if l.canEdit}<button class="small addbtn" onclick={() => (adding = true)}><Icon name="plus" size={16} /> {t('list.addBooks')}</button>{:else}<span></span>{/if}
       {#if l.items.length}
-        <div class="segmented views" role="group" aria-label={t('list.view')}>
-          {#each VIEWS as v}
-            <button class:active={view === v} aria-pressed={view === v} aria-label={viewLabel(v)} title={viewLabel(v)} onclick={() => setView(v)}><Icon name={viewIcon[v]} size={18} /></button>
-          {/each}
-        </div>
+        <ViewSwitch place="lists" options={['grid', 'list', 'table']} />
       {/if}
     </div>
 
@@ -244,7 +235,6 @@
   .desc { white-space: pre-line; margin: 0; }
   .addbtn { justify-self: start; }
   .toolbar { align-items: center; }
-  .views button { padding: 0.35em 0.7em; display: grid; place-items: center; }
   /* Raster: quadratische Kacheln, Cover füllt die Kachel */
   .grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(110px, 30%), 1fr)); gap: 0.5rem; }
   .tile { position: relative; display: block; border-radius: 8px; overflow: hidden; }

@@ -2,6 +2,7 @@
 • The home screen starts with the books you are reading
 • Tidier book page with equally sized actions
 • A mistaken tap no longer loses your reading dates, rereads have their own progress
-• Series show missing volumes
+• Switch between cover and list view everywhere: shelf, wishlist, reading lists, series and more
+• Series are recognised far better and show missing volumes
 • Long titles and names are no longer cut off
 • Many fixes for loans, import and history

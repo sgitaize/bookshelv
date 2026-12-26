@@ -3,7 +3,9 @@
   import { session, toast, toastError } from '../lib/state.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { t, tn, i18n, fmtDate, type Key } from '../lib/i18n.svelte.ts';
-  import Cover from '../components/Cover.svelte';
+  import BookItems from '../components/BookItems.svelte';
+  import ViewSwitch from '../components/ViewSwitch.svelte';
+  import { views } from '../lib/view.svelte.ts';
   import Icon from '../components/Icon.svelte';
   import RemoveSheet from '../components/RemoveSheet.svelte';
   import Sheet from '../components/Sheet.svelte';
@@ -187,6 +189,7 @@
         <option value="title">{t('book.title')}</option>
         <option value="author">{t('shelf.author')}</option>
       </select>
+      <ViewSwitch place="shelf" />
     </div>
     <div class="chips">
       {#each filters as [key, label]}
@@ -207,28 +210,24 @@
       {/if}
     </div>
   {:else}
-    <div class="grid">
-      {#each shown as it (it.id)}
-        <a class="item" class:picked={selecting && picked.has(it.book.id)} href="/book/{it.book.id}"
-          onclick={e => { if (selecting) { e.preventDefault(); toggle(it.book.id); } }}>
-          <div class="cv" class:gone={!!it.removedAt}>
-            <Cover url={it.book.coverUrl} title={it.book.title} authors={it.book.authors} />
-            <div class="badges">
-              {#if it.lent}<span class="chip accent">{t('shelf.lent')}</span>{/if}
-              {#if it.removedAt}<span class="chip accent">{t(`rm.${it.removedReason ?? 'other'}` as Key)}</span>{/if}
-              {#if it.formats.has('ebook')}<span class="chip">{it.formats.has('print') ? t('shelf.plusEbook') : t('format.ebook')}</span>{/if}
-              {#if it.formats.has('audio')}<span class="chip">{t('format.audio')}</span>{/if}
-              {#if it.sprayedEdges}<span class="chip edge">{t('copy.edges')}</span>{/if}
-              {#if own && it.unsure}<span class="chip unsure" title={t('own.unsureHint')}>?</span>{/if}
-            </div>
-            {#if selecting}<span class="pick" aria-hidden="true">{#if picked.has(it.book.id)}<Icon name="check" size={18} />{/if}</span>{/if}
-            {#if it.readStatus !== 'unread' && !selecting}<span class="status {it.readStatus}" title={labels.read[it.readStatus]}></span>{/if}
-          </div>
-          <div class="t">{it.book.title}</div>
-          <div class="a muted">{it.book.authors.join(', ')}</div>
-        </a>
-      {/each}
-    </div>
+    <BookItems items={shown} view={views.shelf === 'list' ? 'list' : 'grid'} book={it => it.book} key={it => it.id} href={it => `/book/${it.book.id}`}
+      picked={it => picked.has(it.book.id)} onpick={selecting ? it => toggle(it.book.id) : undefined}>
+      {#snippet badges(it)}
+        <span class="badges" class:over={views.shelf !== 'list'} class:gone={!!it.removedAt}>
+          {#if views.shelf === 'list' && it.readStatus !== 'unread'}<span class="chip">{labels.read[it.readStatus]}</span>{/if}
+          {#if it.lent}<span class="chip accent">{t('shelf.lent')}</span>{/if}
+          {#if it.removedAt}<span class="chip accent">{t(`rm.${it.removedReason ?? 'other'}` as Key)}</span>{/if}
+          {#if it.formats.has('ebook')}<span class="chip">{it.formats.has('print') ? t('shelf.plusEbook') : t('format.ebook')}</span>{/if}
+          {#if it.formats.has('audio')}<span class="chip">{t('format.audio')}</span>{/if}
+          {#if it.sprayedEdges}<span class="chip edge">{t('copy.edges')}</span>{/if}
+          {#if own && it.unsure}<span class="chip unsure" title={t('own.unsureHint')}>?</span>{/if}
+        </span>
+        {#if views.shelf !== 'list'}
+          {#if selecting}<span class="pick" class:on={picked.has(it.book.id)} aria-hidden="true">{#if picked.has(it.book.id)}<Icon name="check" size={18} />{/if}</span>
+          {:else if it.readStatus !== 'unread'}<span class="status {it.readStatus}" title={labels.read[it.readStatus]}></span>{/if}
+        {/if}
+      {/snippet}
+    </BookItems>
     {#if !shown.length}<p class="empty">{t('shelf.nothing')}</p>{/if}
   {/if}
 </section>
@@ -284,9 +283,10 @@
   .meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
   .meta p { margin: 0; }
   .histlink { white-space: nowrap; }
-  .tools { display: flex; gap: 0.6rem; margin-bottom: 0.7rem; }
+  .tools { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.7rem; align-items: center; }
   .tools select { width: auto; }
-  .searchbox { position: relative; flex: 1; display: flex; align-items: center; }
+  .searchbox { position: relative; flex: 1 1 100%; display: flex; align-items: center; }
+  @media (min-width: 560px) { .searchbox { flex: 1 1 0; } }
   .searchbox :global(svg) { position: absolute; left: 0.8rem; color: var(--muted); pointer-events: none; }
   .searchbox input { padding-left: 2.4rem; }
   .chips { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.4rem; margin-bottom: 1rem; scrollbar-width: none; }
@@ -299,14 +299,13 @@
     gap: 1.3rem 0.85rem;
   }
   @media (min-width: 760px) { .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2rem 1.5rem; } }
-  .item { color: var(--text); display: block; }
-  .item:hover { text-decoration: none; }
-  .cv { position: relative; transition: transform 0.25s cubic-bezier(.2,.8,.3,1.2); }
-  .item:hover .cv { transform: translateY(-4px); }
-  .gone :global(img) { filter: grayscale(0.85); opacity: 0.7; }
-  .badges { position: absolute; left: 8px; right: 6px; bottom: 6px; display: flex; flex-wrap: wrap; gap: 3px; z-index: 1; }
-  .badges .chip { white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
-  .badges .chip:not(.edge):not(.accent) { background: rgb(20 15 10 / 0.8); color: #eee; }
+  :global(.cover:has(+ .badges.gone) img) { filter: grayscale(0.85); opacity: 0.7; }
+  .badges { display: contents; }
+  .badges:empty { display: none; }
+  .badges.over { position: absolute; left: 8px; right: 6px; bottom: 6px; display: flex; flex-wrap: wrap; gap: 3px; z-index: 1; }
+  .badges .chip { white-space: nowrap; }
+  .badges.over .chip { box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+  .badges.over .chip:not(.edge):not(.accent) { background: rgb(20 15 10 / 0.8); color: #eee; }
   .badges .chip.accent { background: var(--accent); color: var(--accent-ink); }
   .badges .chip.unsure { background: #c98a1b; color: #1a1205; font-weight: 700; }
   .more { gap: 0.6rem; }
@@ -315,13 +314,10 @@
   .status { position: absolute; top: 7px; right: 7px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgb(0 0 0 / 0.5); z-index: 1; }
   .status.read { background: var(--ok); }
   .status.reading { background: var(--accent); }
-  .t { font-weight: 600; font-size: 0.86rem; margin-top: 0.6rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .a { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .selbtn { display: inline-flex; gap: 0.4em; align-items: center; flex: none; }
   .pick { position: absolute; top: 6px; right: 6px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
     border: 2px solid #fff; background: rgb(0 0 0 / 0.35); color: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
-  .picked .pick { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  .picked .cv { transform: scale(0.94); outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .pick.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .bulkbar {
     position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(72px + var(--nav-bottom));
     max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem;

@@ -535,6 +535,10 @@ const migrations: string[] = [
     WHERE status = 'pending' AND copy_id IN (SELECT id FROM copies WHERE removed_at IS NOT NULL);
   UPDATE books SET subjects = (SELECT json_group_array(value) FROM json_each(books.subjects) WHERE value != 'Hardcover, Softcover')
     WHERE subjects LIKE '%Hardcover, Softcover%';
+  `,
+  // 27: wann die Reihe geprüft wurde: NULL = noch nicht (Katalog war nicht erreichbar), 'manual' = von Hand gesetzt, sonst Zeitpunkt
+  `
+  ALTER TABLE books ADD COLUMN series_checked TEXT;
   `
 ];
 

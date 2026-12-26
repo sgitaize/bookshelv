@@ -3,7 +3,9 @@
   import { api, type Relation } from '../lib/api.ts';
   import { toastError } from '../lib/state.svelte.ts';
   import Avatar from '../components/Avatar.svelte';
-  import Cover from '../components/Cover.svelte';
+  import BookItems from '../components/BookItems.svelte';
+  import ViewSwitch from '../components/ViewSwitch.svelte';
+  import { views } from '../lib/view.svelte.ts';
   import FriendButton from '../components/FriendButton.svelte';
   import { t, tn, type Key } from '../lib/i18n.svelte.ts';
   import Loading from '../components/Loading.svelte';
@@ -48,18 +50,11 @@
     {:else if !shelf.visible}
       <p class="muted center">{t('profile.private')}</p>
     {:else}
-      <div class="spread"><h2>{tn('n.books', shelf.copies.length)}</h2></div>
+      <div class="spread"><h2>{tn('n.books', shelf.copies.length)}</h2>{#if shelf.copies.length}<ViewSwitch place="shelf" />{/if}</div>
       {#if shelf.copies.length > 12}<input type="search" bind:value={q} placeholder={t('bp.filter')} />{/if}
-      <div class="grid">
-        {#each shown as c, i (i)}
-          {@const h = href(c)}
-          <svelte:element this={h ? 'a' : 'div'} class="item" href={h}>
-            <Cover url={c.book.coverUrl} title={c.book.title} authors={c.book.authors} />
-            <span class="title">{c.book.title}</span>
-            <span class="muted small">{t(`read.${c.readStatus}` as Key)}{#if c.format !== 'print'}{' '}· {t(`format.${c.format}` as Key)}{/if}</span>
-          </svelte:element>
-        {/each}
-      </div>
+      <BookItems items={shown} view={views.shelf === 'list' ? 'list' : 'grid'} book={c => c.book} key={(_, i) => i} {href}>
+        {#snippet meta(c)}{t(`read.${c.readStatus}` as Key)}{#if c.format !== 'print'}{' '}· {t(`format.${c.format}` as Key)}{/if}{/snippet}
+      </BookItems>
     {/if}
   </section>
 {/if}
@@ -69,8 +64,4 @@
   .head h1 { margin: 0.4rem 0 0; font-size: 1.3rem; overflow-wrap: anywhere; hyphens: auto; }
   .head p { margin: 0; overflow-wrap: anywhere; hyphens: auto; }
   .center { text-align: center; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(110px, 30%), 1fr)); gap: 1rem 0.7rem; }
-  .item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-content: start; color: var(--text); min-width: 0; }
-  .item:hover { text-decoration: none; }
-  .title { font-size: 0.85rem; font-weight: 500; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 </style>

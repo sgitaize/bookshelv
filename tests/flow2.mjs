@@ -289,6 +289,31 @@ await simon.go('/add?tab=search'); await simon.page.type('input[type=search]', '
 await simon.page.waitForFunction(() => document.body.innerText.includes('Keine Treffer'), { timeout: 15000 }).catch(() => {});
 check('Suche ohne Treffer bietet Handeingabe', (await simon.text()).includes('Keine Treffer') && await simon.tap('Manuell erfassen'));
 
+// ---------- Cover- und Listenansicht: überall derselbe Umschalter, die Wahl bleibt je Bereich ----------
+await simon.api('PUT', `/books/${b2}/wishlist`, {});
+await simon.api('PUT', `/books/${b2}/series`, { name: 'Ansichtsreihe', index: 2 });
+for (const [name, url] of [['Regal', '/library'], ['Wunschliste', '/wishlist'], ['Leseliste', `/lists/${list?.id}`], ['Reihe', '/series?name=Ansichtsreihe'], ['Lesen', '/reading']]) {
+  await simon.go(url);
+  const look = () => simon.page.evaluate(() => {
+    const seg = document.querySelector('main .views'), on = seg?.querySelector('[aria-pressed=true]')?.getAttribute('aria-label');
+    const r = seg?.getBoundingClientRect();
+    return { on, right: r ? innerWidth - r.right < 60 : false, names: [...(seg?.querySelectorAll('button') ?? [])].map(b => b.getAttribute('aria-label')).slice(0, 2).join(),
+      rows: !!document.querySelector('main .rows, main .items, main .vols'), covers: !!document.querySelector('main .covers, main ol.grid'), wide: document.documentElement.scrollWidth > innerWidth };
+  });
+  const press = async v => { await simon.page.$eval(`main .views [aria-label="${v}"]`, b => b.click()).catch(() => {}); await sleep(200); return look(); };
+  let v = await press('Liste');
+  check(`${name}: Liste`, v.on === 'Liste' && v.rows && !v.wide && v.names === 'Cover,Liste', JSON.stringify(v));
+  v = await press('Cover');
+  check(`${name}: Cover`, v.on === 'Cover' && v.covers && !v.rows && !v.wide, JSON.stringify(v));
+  v = await press('Liste'); await simon.go(url); v = await look();
+  check(`${name}: Wahl bleibt nach dem Neuladen`, v.on === 'Liste' && v.rows, JSON.stringify(v));
+}
+await simon.go('/library'); await simon.tap('Auswählen');
+await simon.page.$eval('main .rows a', a => a.click()); await sleep(200);
+check('Auswählen geht auch in der Liste', (await simon.page.$$('main .rows .picked')).length === 1 && simon.page.url().includes('/library'));
+await simon.go('/wishlist'); await simon.tap('Von der Wunschliste nehmen');
+check('Wunsch aus der Liste entfernen', !JSON.stringify(await simon.api('GET', '/wishlist')).includes('Der zweite Band'));
+
 // ---------- Import rückgängig ----------
 await simon.go('/imports'); await simon.tap('Import rückgängig machen'); await sleep(600);
 check('Import rückgängig', (await simon.text()).includes('rückgängig'));

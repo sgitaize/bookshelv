@@ -4,6 +4,9 @@
   import { toastError } from '../lib/state.svelte.ts';
   import { router } from '../lib/router.svelte.ts';
   import { t } from '../lib/i18n.svelte.ts';
+  import BookItems from '../components/BookItems.svelte';
+  import ViewSwitch from '../components/ViewSwitch.svelte';
+  import { views } from '../lib/view.svelte.ts';
   import Cover from '../components/Cover.svelte';
   import Icon from '../components/Icon.svelte';
   import Loading from '../components/Loading.svelte';
@@ -33,7 +36,13 @@
       <Loading />
     {:else}
       <h1>{one.name}</h1>
-      <p class="muted">{t('series.progress', { r: one.read, n: one.total })}{#if one.missing.length}{' '}· {missingText(one.missing)}{/if}</p>
+      <div class="spread phead"><p class="muted prog">{t('series.progress', { r: one.read, n: one.total })}{#if one.missing.length}{' '}· {missingText(one.missing)}{/if}</p>{#if one.books.length}<ViewSwitch place="series" />{/if}</div>
+      {#if views.series === 'grid'}
+        <BookItems items={one.books} view="grid" book={b => b} key={b => b.id} href={b => `/book/${b.id}`} authors={false}>
+          {#snippet badges(b)}{#if b.index != null}<span class="num">{fmtIdx(b.index)}</span>{/if}{#if b.status === 'read'}<span class="tick"><Icon name="check" size={14} /></span>{/if}{/snippet}
+          {#snippet meta(b)}{one!.next?.id === b.id ? t('series.next') : b.owned ? t('series.owned') : b.friends ? t('series.friendsHave', { n: b.friends }) : labels.read[b.status]}{/snippet}
+        </BookItems>
+      {:else}
       <ol class="vols">
         {#each one.books as b (b.id)}
           <li>
@@ -53,6 +62,7 @@
           </li>
         {/each}
       </ol>
+      {/if}
       <p class="muted small">{t('series.missingHint')}</p>
     {/if}
   </section>
@@ -82,6 +92,11 @@
 <style>
   .back { display: inline-flex; align-items: center; gap: 0.3rem; }
   h1 { overflow-wrap: anywhere; hyphens: auto; margin-bottom: 0; }
+  .phead { flex-wrap: nowrap; }
+  .prog { margin: 0; min-width: 0; }
+  .num, .tick { position: absolute; top: 0.4rem; font-size: 0.72rem; font-weight: 700; min-width: 1.4rem; height: 1.4rem; padding: 0 0.3rem; border-radius: 999px; display: grid; place-items: center; }
+  .num { left: 0.5rem; background: rgb(0 0 0 / 0.65); color: #fff; }
+  .tick { right: 0.4rem; background: var(--accent); color: var(--accent-ink); }
   .vols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .vol { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.8rem; color: var(--text); }
   .vol:hover { text-decoration: none; }

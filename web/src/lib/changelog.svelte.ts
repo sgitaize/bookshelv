@@ -15,16 +15,16 @@ export const CHANGELOG: Release[] = [
         'Neues Menü: Start, Regal, Hinzufügen, Lesen, Freunde',
         'Startseite beginnt mit deinem aktuellen Buch',
         'Falscher Tipp? Lesestatus lässt sich rückgängig machen',
-        'Reihen zeigen fehlende Bände',
-        'Import übernimmt Seiten, Verlag, Jahr und Reihe',
+        'Überall zwischen Cover und Liste wechseln',
+        'Reihen: viel besser erkannt, mit fehlenden Bänden',
         'Sicherer, und viele Fehler behoben'
       ],
       en: [
         'New menu: Home, Shelf, Add, Reading, Friends',
         'Home starts with your current book',
         'Mistaken tap? Undo a reading status change',
-        'Series show missing volumes',
-        'Import keeps pages, publisher, year and series',
+        'Switch between covers and list everywhere',
+        'Series: recognised far better, with missing volumes',
         'More secure, with many fixes'
       ]
     }

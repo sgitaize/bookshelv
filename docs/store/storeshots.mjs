@@ -15,6 +15,8 @@ const ROOT = path.join(HERE, '..', '..');
 const OUT = path.join(HERE, 'screenshots');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 3988, URL0 = `http://127.0.0.1:${PORT}`, DBG = 9341;
+/** Datum relativ zu heute, damit der Verleih in den Bildern nicht komplett überfällig ist */
+const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const DEVICES = [
@@ -110,9 +112,9 @@ async function seed() {
   const uid = n => (users.users || users).find(u => u.username === n)?.id;
   const copies = (await me('GET', '/copies')).data;
   const copyOf = k => (copies.copies || copies.items || copies).find(c => (c.book?.id ?? c.bookId) === ids[k])?.id;
-  await me('POST', `/copies/${copyOf('hobbit')}/loans`, { borrowerId: uid('jonas'), lentAt: '2026-09-20', dueAt: '2026-10-31' });
-  await me('POST', `/copies/${copyOf('unterleuten')}/loans`, { borrowerId: uid('aylin'), lentAt: '2026-08-02', dueAt: '2026-10-01' });
-  await me('POST', `/copies/${copyOf('potter')}/loans`, { borrowerName: 'Oma Gisela', lentAt: '2026-10-05' });
+  await me('POST', `/copies/${copyOf('hobbit')}/loans`, { borrowerId: uid('jonas'), lentAt: day(-25), dueAt: day(16) });
+  await me('POST', `/copies/${copyOf('unterleuten')}/loans`, { borrowerId: uid('aylin'), lentAt: day(-74), dueAt: day(-14) });
+  await me('POST', `/copies/${copyOf('potter')}/loans`, { borrowerName: 'Oma Gisela', lentAt: day(-10) });
   // feste Buch-ID für die Detailseite (Herkunft)
   SCENES.find(s => s.id === 'book').path = `/book/${ids.herkunft}`;
 }
@@ -167,7 +169,7 @@ function statusBar(dev, lang) {
     '<path d="M31 4.5a10 10 0 0 1 14 0l-1.6 1.6a7.7 7.7 0 0 0-10.8 0zM34.2 7.7a5.5 5.5 0 0 1 7.6 0L38 11.5z"/>' +
     '<rect x="50" y="1.5" width="19" height="11" rx="3" fill="none" stroke="#f2f2f2" stroke-opacity=".5"/><rect x="52" y="3.5" width="14" height="7" rx="1.5"/><rect x="70" y="5" width="1.6" height="4" rx=".8" fill-opacity=".5"/></svg>';
   return `<div class="sb" style="height:${h}px;padding:${pad};font-size:${fs}px">` +
-    `<span>${time}</span>${ipad ? `<span class="ipdate">${lang === 'de' ? 'Do. 15. Okt.' : 'Thu Oct 15'}</span>` : ''}${android ? '' : ''}<span class="ic">${icons}</span></div>`;
+    `<span>${time}</span>${ipad ? `<span class="ipdate">${new Date().toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, '')}</span>` : ''}${android ? '' : ''}<span class="ic">${icons}</span></div>`;
 }
 
 function composeHtml(dev, sc, lang, img, i) {
@@ -191,7 +193,7 @@ function composeHtml(dev, sc, lang, img, i) {
     .spines i{display:block;width:${phone ? 9 : 13}px;border-radius:2px}
     h1{font-family:SE,serif;font-weight:400;font-size:${short ? (title.length > 34 ? 26 : 29) : phone ? (title.length > 34 ? 31 : 36) : 38}px;line-height:1.12;margin:0 0 ${short ? 8 : phone ? 12 : 18}px;letter-spacing:-.01em;color:#fbf6ec}
     p{font-size:${short ? 14 : phone ? 17 : 19}px;line-height:1.38;margin:0 auto;max-width:${phone ? 380 : 720}px;color:rgba(243,236,224,.78)}
-    .dev{position:absolute;left:50%;transform:translateX(-50%);top:${short ? (title.includes('<br>') ? 212 : 186) : phone ? (title.includes('<br>') ? 292 : 262) : (title.includes('<br>') ? 304 : 252)}px;width:${devW * 100}%;
+    .dev{position:absolute;left:50%;transform:translateX(-50%);top:${short ? (title.includes('<br>') ? 212 : 186) : phone ? (title.includes('<br>') ? 292 : 262) : (title.includes('<br>') ? 332 : 284)}px;width:${devW * 100}%;
       border-radius:${radius}px;overflow:hidden;border:${phone ? 8 : 12}px solid #050606;background:#121516;
       box-shadow:0 34px 70px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.07),0 0 0 1px ${accent}55 inset}
     .sb{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;background:#121516;color:#f2f2f2;font-family:-apple-system,"SF Pro Text",Roboto,system-ui,sans-serif;font-weight:600}

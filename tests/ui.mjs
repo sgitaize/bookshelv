@@ -109,7 +109,7 @@ const bulk = await page.evaluate(async () => {
 await page.goto(base + '/library?filter=ebook', { waitUntil: 'networkidle0' });
 await page.evaluate(() => document.querySelector('.selbtn').click());
 await page.waitForSelector('.bulkbar');
-await page.evaluate(id => document.querySelector(`.grid a[href="/book/${id}"]`).click(), bulk.id);
+await page.evaluate(id => document.querySelector(`.covers a[href="/book/${id}"]`).click(), bulk.id);
 await page.evaluate(() => document.querySelector('.bulkbar .danger').click());
 await page.waitForSelector('.sheet .danger-opt input');
 const label = await page.evaluate(() => document.querySelector('.sheet .book').textContent);

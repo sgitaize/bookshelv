@@ -14,6 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.ts';
 import { lettersOnly } from './util.ts';
+import { isPartTitle, isPublisherSeries, parseSeriesLabel, partTitle, pickSeries, mainTitle, seriesFromTitle, seriesKey, voteSeries, type SeriesInfo } from './series.ts';
 
 export type BookData = {
   isbn13: string | null;
@@ -27,7 +28,9 @@ export type BookData = {
   subjects: string[];
   source: string;
   /** Reihe + Band, nur wenn sicher erkannt (keine Verlagsreihen wie „dtv ; 21412“) */
-  series?: { name: string; index: number | null } | null;
+  series?: SeriesInfo | null;
+  /** Reihe und Band sind klar; sonst wird später noch einmal nachgesehen (seriesjob.ts) */
+  seriesChecked?: boolean;
 };
 
 export type CoverHint = { isbn?: string; ol?: number; gb?: string };
@@ -101,8 +104,10 @@ function parseDnbTitle(raw: string): { title: string; subtitle: string | null } 
 /** "Herbert, Frank [Verfasser]" → "Frank Herbert"; nur Verfasser, keine Übersetzer/Sprecher */
 function parseDnbAuthors(creators: string[]): string[] {
   const authors = creators
-    .filter(c => !/\[(?!Verfasser)[^\]]+\]/.test(c))
-    .map(c => c.replace(/\s*\[[^\]]*\]/g, '').trim())
+    // die Rolle steht in eckigen Klammern, die öffnende fehlt manchmal: „Doublier, Alice Verfasser]“, „[Gerwig, Karen [Übersetzer]“
+    .map(c => ({ name: c.replace(/^\[/, '').replace(/\s*\[?[^\s\[\]]*\]\s*$/, '').replace(/\s*\[[^\]]*\]/g, '').trim(), role: c.match(/([^\s\[\]]+)\]\s*$/)?.[1] }))
+    .filter(c => c.name && (!c.role || /^Verfasser/.test(c.role)))
+    .map(c => c.name)
     .map(c => (c.includes(', ') ? c.split(', ').reverse().join(' ') : c));
   return [...new Set(authors)];
 }
@@ -145,13 +150,57 @@ export async function dnbGenres(isbn: string): Promise<string[]> {
   return (await dnbMarc(isbn))?.genres ?? [];
 }
 
-/** Genres und Reihe aus dem MARC21-Datensatz der DNB (null = Dienst nicht erreichbar) */
-export async function dnbMarc(isbn: string): Promise<{ genres: string[]; series: { name: string; index: number | null } | null } | null> {
+export type MarcInfo = {
+  genres: string[]; series: SeriesInfo | null; authors: string[];
+  /** Titel eines Teils aus einem mehrbändigen Werk (das einfache Format nennt nur „Bd. 1“) */
+  part: string | null;
+  /** alle Reihennamen, wie sie im Datensatz stehen – auch die verworfenen */
+  rawSeries: string[];
+};
+
+function marcInfo(xml: string): MarcInfo {
+  const { blocks, sub, fields } = marcAccess(xml);
+  const work = blocks('245')[0] ?? '';
+  const part = partTitle(sub(work, 'a')[0], sub(work, 'n')[0], sub(work, 'p')[0]);
+  const raw = seriesFields(blocks, sub);
+  return {
+    genres: marcGenres(fields), series: pickSeries(raw, marcPublishers(blocks, sub)) ?? part?.series ?? null,
+    authors: marcAuthors(blocks, sub), part: part?.title.replace(/\s*\[[^\]]*\]$/, '') ?? null, rawSeries: raw.map(x => x.name).filter((n): n is string => !!n)
+  };
+}
+
+/** Genres, Reihe und Teiltitel aus dem MARC21-Datensatz der DNB (null = Dienst nicht erreichbar) */
+export async function dnbMarc(isbn: string): Promise<MarcInfo | null> {
   const res = await get(`https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&recordSchema=MARC21-xml`
     + `&maximumRecords=1&query=${encodeURIComponent('num=' + isbn)}`);
-  if (!res) return null;
-  const { blocks, sub, fields } = marcAccess(await res.text());
-  return { genres: marcGenres(fields), series: marcSeries(blocks, sub) };
+  return res ? marcInfo(await res.text()) : null;
+}
+
+/**
+ * Reihe über andere Ausgaben desselben Buchs: Schmuckausgabe, E-Book und Hörbuch nennen oft Reihe und Band, wenn die eigene
+ * Ausgabe es nicht tut. undefined = DNB nicht erreichbar, null = keine Ausgabe nennt eine Reihe.
+ */
+export async function editionSeries(title: string, author: string, others: string[] = []): Promise<SeriesInfo | null | undefined> {
+  const main = mainTitle(title), last = author.split(/\s+/).pop() ?? '';
+  const words = (s: string) => s.replace(/["\\]/g, ' ').trim();
+  if (!lettersOnly(main) || !lettersOnly(last)) return null;
+  const res = await get(`https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&recordSchema=MARC21-xml&maximumRecords=20&query=`
+    + encodeURIComponent(`tit="${words(main)}" and per="${words(last)}"`), 15000);
+  if (!res) return undefined;
+  const found = [...(await res.text()).matchAll(/<record xmlns[^>]*>([\s\S]*?)<\/record>/g)].flatMap(m => {
+    const { blocks, sub } = marcAccess(m[1]);
+    const work = blocks('245')[0] ?? '';
+    const raw = seriesFields(blocks, sub);
+    const series = pickSeries(raw, marcPublishers(blocks, sub));
+    return series ? [{ title: [sub(work, 'a')[0], ...sub(work, 'p')].filter(Boolean).join(' - '), series, sure: raw.some(r => r.tag === '800') }] : [];
+  });
+  return voteSeries(title, author, found, others);
+}
+
+/** Dasselbe aus K10plus – Ausweg, wenn die DNB drosselt (null = nichts gefunden oder nicht erreichbar) */
+export async function k10Marc(isbn: string): Promise<MarcInfo | null> {
+  const b = (await k10Query(`pica.isb=${isbn}`, 5))[0];
+  return b ? { genres: [], series: b.series ?? null, authors: b.authors, part: b.title, rawSeries: b.series ? [b.series.name] : [] } : null;
 }
 
 /** Zugriff auf Datenfelder eines MARC21-XML-Datensatzes */
@@ -183,22 +232,18 @@ function parseMarcBook(rec: string): (BookData & { isbn13: string }) | null {
   const title = one('245', 'a')?.replace(/\s*[/:;=.]\s*$/, '').trim();
   if (!isbn13 || !title) return null;
   const f008 = rec.match(/<controlfield tag="008">([^<]*)</)?.[1] ?? '';
-  const authors = [
-    ...blocks('100').map(b => sub(b, 'a')[0]),
-    // weitere Personen nur als Verfasser*in, keine Übersetzer*innen/Herausgeber*innen
-    ...blocks('700').filter(b => sub(b, '4').includes('aut') || sub(b, 'e').some(e => /verfasser/i.test(e))).map(b => sub(b, 'a')[0])
-  ].filter(Boolean).map(flipName);
+  const { series, part, authors } = marcInfo(rec);
   return {
-    isbn13, title,
+    isbn13, title: part ?? title,
     subtitle: one('245', 'b')?.replace(/\s*[/:;=.]\s*$/, '').trim() || null,
-    authors: [...new Set(authors)],
+    authors,
     publisher: (one('264', 'b') ?? one('260', 'b'))?.replace(/\s*[,;:]\s*$/, '') || null,
     year: Number((one('264', 'c') ?? one('260', 'c') ?? '').match(/\d{4}/)?.[0] ?? f008.slice(7, 11)) || null,
     pages: Number(physical.match(/(\d+)\s*(Seiten|S\.|pages|p\.)/)?.[1]) || null,
     language: one('041', 'a') ?? (f008.slice(35, 38).trim() || null),
     subjects: [...marcGenres(fields), ...fields('650').map(a => a[0]).filter(Boolean)].slice(0, 15),
     source: 'k10plus',
-    series: marcSeries(blocks, sub)
+    series
   };
 }
 
@@ -221,30 +266,19 @@ async function k10Query(query: string, max: number, timeoutMs = 8000): Promise<(
 /** MARC-Text: Nichtsortier-Zeichen (&#152;Der&#156;) entfernen */
 const cleanMarc = (s: string) => decodeXml(s.replace(/&#15[26];/g, '')).replace(/[\u0098\u009c]/g, '').trim();
 
-/**
- * Reihe aus 490/830 ($a Reihe, $v Band) oder 800 ($t Reihe, $v Band). Verlagsreihen fallen raus:
- * dort ist der Band eine Bestellnummer (dtv 21412, Carlsen 401) und der Name meist der Verlag.
- */
-function marcSeries(blocks: (tag: string) => string[], sub: (block: string, code: string) => string[]) {
-  const publishers = [...blocks('264'), ...blocks('260')].flatMap(b => sub(b, 'b')).map(p => p.toLowerCase());
-  const candidates = [
-    ...blocks('800').map(b => ({ name: sub(b, 't')[0], v: sub(b, 'v')[0] })),
-    ...blocks('830').map(b => ({ name: sub(b, 'a')[0], v: sub(b, 'v')[0] })),
-    ...blocks('490').map(b => ({ name: sub(b, 'a')[0], v: sub(b, 'v')[0] }))
-  ];
-  for (const c of candidates) {
-    if (!c.name) continue;
-    const name = c.name.replace(/\s*[;:,.]\s*$/, '').trim();
-    const num = c.v?.match(/(\d+(?:[.,]\d+)?)/)?.[1];
-    const index = num ? Number(num.replace(',', '.')) : null;
-    if (index != null && index > 60) continue;
-    const low = name.toLowerCase();
-    if (publishers.some(p => p && (p.includes(low) || low.includes(p)))) continue;
-    if (/(taschenbuch|tb\b|bibliothek|edition|klassik|reihe|verlag|bücher|books|paperback)/i.test(name) && index == null) continue;
-    return { name, index };
-  }
-  return null;
-}
+type Blocks = (tag: string) => string[];
+type Sub = (block: string, code: string) => string[];
+const marcPublishers = (blocks: Blocks, sub: Sub) => [...blocks('264'), ...blocks('260')].flatMap(b => sub(b, 'b'));
+
+/** Reihenfelder: 800 ($t Reihe, $v Band), 830 und 490 ($a Reihe, $v Band) */
+const seriesFields = (blocks: Blocks, sub: Sub) => (['800', '830', '490'] as const)
+  .flatMap(tag => blocks(tag).map(b => ({ tag, name: sub(b, tag === '800' ? 't' : 'a')[0], volume: sub(b, 'v')[0] })));
+
+/** Verfasser*innen: 100, dazu 700 nur mit dieser Rolle (keine Übersetzer*innen/Herausgeber*innen) */
+const marcAuthors = (blocks: Blocks, sub: Sub) => [...new Set([
+  ...blocks('100').map(b => sub(b, 'a')[0]),
+  ...blocks('700').filter(b => sub(b, '4').includes('aut') || sub(b, 'e').some(e => /verfasser/i.test(e))).map(b => sub(b, 'a')[0])
+].filter(Boolean).map(flipName))];
 
 function marcGenres(fields: (tag: string) => string[][]): string[] {
   const genres: string[] = [];
@@ -290,19 +324,14 @@ async function olByIsbn(isbn: string): Promise<BookData | null> {
  * Reihe aus dem Open-Library-Editionsdatensatz: „Harry Potter, Band 1“, „Harry Potter #1“, „Discworld (3)“.
  * Ergänzt die DNB, die z. B. bei Carlsen nur die Verlagsreihe kennt.
  */
-export async function olSeries(isbn: string): Promise<{ name: string; index: number | null } | null> {
+export async function olSeries(isbn: string): Promise<{ raw: string; series: SeriesInfo | null } | null> {
   const res = await get(`https://openlibrary.org/isbn/${isbn}.json`);
   if (!res?.ok) return null;
-  const raw = ((await res.json().catch(() => ({}))) as { series?: string[] }).series?.[0];
-  return raw ? parseSeriesLabel(raw) : null;
-}
-
-export function parseSeriesLabel(raw: string): { name: string; index: number | null } | null {
-  const m = raw.trim().match(/^(.*?)[\s,;:(]*(?:#|band|bd\.?|vol\.?|volume|book|teil|nr\.?|no\.?)?\s*(\d+(?:[.,]\d+)?)\)?\s*$/i);
-  const name = (m ? m[1] : raw).replace(/[\s,;:(]+$/, '').trim();
-  const index = m ? Number(m[2].replace(',', '.')) : null;
-  if (!name || name.length > 120 || (index != null && index > 60)) return null;
-  return { name, index };
+  const d = ((await res.json().catch(() => ({}))) as { series?: string[]; publishers?: string[] });
+  const raw = d.series?.[0];
+  if (typeof raw !== 'string') return null;
+  const series = parseSeriesLabel(raw);
+  return { raw, series: series && !isPublisherSeries(series.name, d.publishers) ? series : null };
 }
 
 type OlSearchEdition = { title?: string; subtitle?: string; isbn?: string[]; cover_i?: number; publisher?: string[]; publish_date?: string[]; language?: string[] };
@@ -378,6 +407,15 @@ function firstHit<T>(ps: Promise<T | null>[]): Promise<T | null> {
   });
 }
 
+/** Reihe aus Katalog (DNB/K10plus vor Open Library) oder Titel; fehlt der Band, darf ihn die nächste Quelle ergänzen */
+export function chooseSeries(title: string, subtitle: string | null | undefined, marc: SeriesInfo | null | undefined, ol: SeriesInfo | null | undefined): { title: string; series: SeriesInfo | null } {
+  const own = seriesFromTitle(title, subtitle ?? null);
+  const all = [marc, ol, own?.series].filter(x => !!x);
+  const best = all[0] ?? null;
+  const index = best?.index ?? all.find(x => seriesKey(x.name) === seriesKey(best!.name) && x.index != null)?.index ?? null;
+  return { title: own?.title ?? title, series: best && { name: best.name, index } };
+}
+
 /**
  * Metadaten zu einer ISBN. Die ISBN ist eindeutig, also reicht zum Anlegen die erste Quelle mit Treffer (`first`,
  * meist die DNB nach ~0,5 s); `full` führt alle Quellen zusammen (Genres, Reihe, Seiten) und wird nachgetragen.
@@ -395,16 +433,18 @@ export function lookupIsbnFast(isbn13: string): { first: Promise<BookData | null
     // DNB gedrosselt oder ohne Treffer → K10plus springt ein (gleiche Datenqualität, auch Genres und Reihe)
     const k10 = !dnbHit || !dnbM ? await k10p : null;
     const dnb = dnbHit ?? k10;
-    const marc = dnbM ?? (k10 ? { genres: [], series: k10.series ?? null } : null);
-    const genres = marc?.genres ?? [];
+    const genres = dnbM?.genres ?? [];
     if (!dnb && !ol && !gb) return null;
     // DNB-Titel sind für deutsche Bücher meist korrekter, Open Library ergänzt Lücken, Google Books den Rest
     const a = dnb ?? ol ?? gb!, b = ol ?? dnb ?? gb!, c = gb ?? b;
+    const own = isPartTitle(a.title) ? dnbM?.part ?? k10?.title ?? (ol && !isPartTitle(ol.title) ? ol.title : null) ?? a.title : a.title || b.title;
+    const marcAuthors = dnbM?.authors ?? [];
+    const { title, series } = chooseSeries(own, a.subtitle ?? b.subtitle ?? c.subtitle, dnbM?.series ?? k10?.series, ols?.series);
     return {
       isbn13,
-      title: a.title || b.title,
+      title,
       subtitle: a.subtitle ?? b.subtitle ?? c.subtitle,
-      authors: a.authors.length ? a.authors : b.authors.length ? b.authors : c.authors,
+      authors: a.authors.length ? a.authors : marcAuthors.length ? marcAuthors : b.authors.length ? b.authors : c.authors,
       publisher: a.publisher ?? b.publisher ?? c.publisher,
       year: a.year ?? b.year ?? c.year,
       pages: b.pages ?? a.pages ?? c.pages,
@@ -412,7 +452,8 @@ export function lookupIsbnFast(isbn13: string): { first: Promise<BookData | null
       // Genres zuerst, dann Sachgruppen; die DDC-Sprachgruppe ("830 Deutsche Literatur" → "Deutsche Literatur") bleibt dahinter
       subjects: [...new Set([...genres, ...a.subjects, ...b.subjects])].slice(0, 15),
       source: [dnb?.source, ol && 'openlibrary', gb && 'google'].filter(Boolean).join('+'),
-      series: marc?.series ?? ols ?? null
+      // ohne Band sieht seriesjob.ts noch bei den anderen Ausgaben nach
+      series, seriesChecked: series?.index != null
     };
   })().catch(() => null);
   const first = firstHit<BookData>([dnbP, olP, k10p, gbP]).then(d => d && { ...d, isbn13 });

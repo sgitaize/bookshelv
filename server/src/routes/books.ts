@@ -4,6 +4,7 @@ import { db, tx, lowerSql } from '../db.ts';
 import { friendSql } from '../friends.ts';
 import { wishAvailable } from '../notify.ts';
 import { requireUser, type User } from '../auth.ts';
+import { seriesFromSiblings, seriesFromSubtitle, seriesKey, type SeriesInfo } from '../series.ts';
 import { dnbUnavailable, lookupIsbnFast, normalizeIsbn, searchCatalog, fetchCover, previewCover, deleteCoverFile, type BookData, type CoverHint } from '../catalog.ts';
 import { router, body, str, int, oneOf, idParam, notFound } from '../util.ts';
 import { setReading, checkDates, rebaseProgress, readingJson, READ_STATUS, type ReadingRow } from './reading.ts';
@@ -71,7 +72,8 @@ export async function importIsbn(isbn: string, userId: number): Promise<BookRow 
 const bookFields = (d: BookData) => ({
   title: d.title, subtitle: d.subtitle, authors: JSON.stringify(d.authors), publisher: d.publisher, year: d.year, pages: d.pages,
   language: d.language, subjects: JSON.stringify(d.subjects), source: d.source,
-  series: canonicalSeries(d.series?.name), series_index: d.series?.index ?? null
+  series: canonicalSeries(d.series?.name, d.authors), series_index: d.series?.index ?? null,
+  series_checked: d.seriesChecked ? new Date().toISOString() : null
 });
 
 /** Zusammengeführte Daten aller Quellen nachtragen – nur Felder, die seit dem Anlegen niemand geändert hat */
@@ -79,6 +81,8 @@ function enrichBook(id: number, first: BookData, full: Promise<BookData | null>)
   full.then(d => {
     const row = d && getBook(id) as Record<string, unknown> | undefined;
     if (!d || !row) return;
+    // ohne eigene Angabe im Katalog: gehört das Buch zu einer Reihe, von der andere Bände schon da sind?
+    if (!d.series) d.series = siblingSeries({ id, title: d.title, subtitle: d.subtitle, authors: d.authors });
     const was = bookFields(first) as Record<string, unknown>, now = bookFields(d) as Record<string, unknown>;
     const keys = Object.keys(now).filter(k => row[k] === was[k] && now[k] !== was[k]);
     if (keys.length) db.prepare(`UPDATE books SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`)
@@ -90,10 +94,10 @@ function enrichBook(id: number, first: BookData, full: Promise<BookData | null>)
 function insertBook(d: BookData, cover: string | null, userId: number): BookRow {
   // INSERT OR IGNORE: ein anderer Prozess könnte die ISBN gerade parallel angelegt haben
   const r = db.prepare(`
-    INSERT OR IGNORE INTO books (isbn13, title, subtitle, authors, publisher, year, pages, language, subjects, cover, source, created_by, series, series_index)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT OR IGNORE INTO books (isbn13, title, subtitle, authors, publisher, year, pages, language, subjects, cover, source, created_by, series, series_index, series_checked)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(d.isbn13, d.title, d.subtitle, JSON.stringify(d.authors), d.publisher, d.year, d.pages, d.language,
-    JSON.stringify(d.subjects), cover, d.source, userId, canonicalSeries(d.series?.name), d.series?.index ?? null);
+    JSON.stringify(d.subjects), cover, d.source, userId, canonicalSeries(d.series?.name, d.authors), d.series?.index ?? null, d.seriesChecked ? new Date().toISOString() : null);
   return r.changes ? getBook(Number(r.lastInsertRowid))! : getBookByIsbn(d.isbn13!)!;
 }
 
@@ -527,14 +531,25 @@ bookRoutes.post('/stores', async c => {
 /**
  * Vorhandene Schreibweise einer Reihe wiederverwenden („WÄCHTER“ → „Wächter“). SQLite-NOCASE faltet nur ASCII,
  * deshalb wird in JS verglichen; die Zahl verschiedener Reihen ist klein.
+ * Mit `authors` (Angabe aus einem Katalog, nicht von Hand) zählt auch „Wild-Hearts-Reihe“ = „Wild Hearts“, sofern dieselbe Person schreibt.
  */
-export function canonicalSeries(name: string | null | undefined): string | null {
+export function canonicalSeries(name: string | null | undefined, authors?: string[]): string | null {
   const n = name?.trim();
   if (!n) return null;
   const key = n.toLocaleLowerCase('de');
-  const found = (db.prepare('SELECT DISTINCT series FROM books WHERE series IS NOT NULL').all() as { series: string }[])
-    .find(r => r.series.toLocaleLowerCase('de') === key);
-  return found?.series ?? n;
+  const known = db.prepare('SELECT series, authors, COUNT(*) AS n FROM books WHERE series IS NOT NULL GROUP BY series, authors ORDER BY n DESC').all() as { series: string; authors: string }[];
+  const loose = seriesKey(n);
+  return (known.find(r => r.series.toLocaleLowerCase('de') === key)
+    ?? (authors?.length ? known.find(r => seriesKey(r.series) === loose && (JSON.parse(r.authors) as string[]).some(a => authors.includes(a))) : undefined))?.series ?? n;
+}
+
+/** Reihe aus schon erfassten Büchern derselben Person ableiten („Harry Potter und …“) */
+export function siblingSeries(b: { id: number; title: string; subtitle?: string | null; authors: string[] }): SeriesInfo | null {
+  if (!b.authors[0]) return null;
+  const rows = db.prepare(`SELECT title, series, series_index AS "index" FROM books WHERE series IS NOT NULL AND id != ? AND json_extract(authors, '$[0]') = ?`)
+    .all(b.id, b.authors[0]) as { title: string; series: string; index: number | null }[];
+  const named = seriesFromSubtitle(b.subtitle ?? null, rows.map(r => r.series));
+  return seriesFromSiblings(b.title, b.authors[0], rows.map(r => ({ ...r, author: b.authors[0] }))) ?? (named ? { name: named, index: null } : null);
 }
 
 /** Reihe/Band von Hand setzen oder korrigieren (geteilte Katalogdaten, die Erkennung ist nicht perfekt – darf jede Person) */
@@ -546,7 +561,7 @@ bookRoutes.put('/books/:id/series', async c => {
   const name = canonicalSeries(str(b.name, 200));
   const raw = b.index === '' || b.index == null ? null : Number(String(b.index).replace(',', '.'));
   if (raw != null && (!Number.isFinite(raw) || raw < 0 || raw > 1000)) throw new HTTPException(400, { message: 'Ungültige Bandnummer' });
-  db.prepare('UPDATE books SET series = ?, series_index = ? WHERE id = ?').run(name, name ? raw : null, book.id);
+  db.prepare("UPDATE books SET series = ?, series_index = ?, series_checked = 'manual' WHERE id = ?").run(name, name ? raw : null, book.id);
   return c.json(bookJson(getBook(book.id)!));
 });
 

@@ -4,7 +4,9 @@
   import { toastError } from '../lib/state.svelte.ts';
   import { t, fmtDate } from '../lib/i18n.svelte.ts';
   import { loadFollowed } from '../components/FollowAuthors.svelte';
-  import Cover from '../components/Cover.svelte';
+  import BookItems from '../components/BookItems.svelte';
+  import ViewSwitch from '../components/ViewSwitch.svelte';
+  import { views } from '../lib/view.svelte.ts';
   import Icon from '../components/Icon.svelte';
   import Loading from '../components/Loading.svelte';
 
@@ -47,6 +49,7 @@
     {#if !data.follows.length}
       <p class="empty">{t('authors.none')}</p>
     {:else}
+      {#if data.follows.some(f => f.releases.length)}<div class="spread"><ViewSwitch place="authors" /></div>{/if}
       {#each data.follows as f (f.name)}
         <article class="card author">
           <div class="ahead">
@@ -58,14 +61,11 @@
           {:else if !f.releases.length}
             <p class="muted small">{t('authors.noReleases', { d: fmtDate(f.checkedAt) })}</p>
           {:else}
-            <div class="rels">
-              {#each f.releases as r (r.id)}
-                <a class="rel" href={releaseHref(r)}>
-                  <Cover url={r.coverUrl} title={r.title} authors={[f.name]} />
-                  <span class="rt">{r.title}</span>
-                  <span class="muted small">{r.upcoming ? t('authors.upcoming', { y: r.year }) : r.year}{#if r.bookId}{' · '}{t('authors.inLibrary')}{/if}</span>
-                </a>
-              {/each}
+            <div class:rels={views.authors !== 'list'}>
+              <BookItems items={f.releases} view={views.authors === 'list' ? 'list' : 'grid'} authors={false} key={r => r.id} href={releaseHref}
+                book={r => ({ title: r.title, authors: [f.name], coverUrl: r.coverUrl })}>
+                {#snippet meta(r)}{r.upcoming ? t('authors.upcoming', { y: r.year }) : r.year}{#if r.bookId}{' · '}{t('authors.inLibrary')}{/if}{/snippet}
+              </BookItems>
             </div>
           {/if}
         </article>
@@ -82,8 +82,7 @@
   .author { padding: 0.9rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
   .ahead { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
   .ahead h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; hyphens: auto; min-width: 0; }
-  .rels { display: grid; grid-auto-flow: column; grid-auto-columns: 100px; gap: 0.7rem; overflow-x: auto; padding-bottom: 0.3rem; scrollbar-width: thin; }
-  .rel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; color: var(--text); align-content: start; }
-  .rel:hover { text-decoration: none; }
-  .rt { font-size: 0.82rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+  /* Cover: eine Reihe je Autor*in, seitlich scrollbar */
+  .rels { overflow-x: auto; padding-bottom: 0.3rem; scrollbar-width: thin; }
+  .rels :global(.covers) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 100px; gap: 0.7rem; }
 </style>
